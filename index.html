@@ -647,6 +647,59 @@
         body.is-android-app .copy-toast {
             bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
         }
+
+        /* במצב אפליקציית אנדרואיד: השאר את כפתור החלון הצף (PiP) גלוי תמיד */
+        body.is-android-app #alwaysOnTopBtn {
+            display: flex !important;
+        }
+
+        /* מצב חלון צף מערכתי אמיתי של אנדרואיד (Picture-in-Picture): וידאו נקי מקצה לקצה */
+        body.android-pip-active header#appMainHeader,
+        body.android-pip-active #mainSidebar,
+        body.android-pip-active #mobileSidebarBackdrop,
+        body.android-pip-active #mobileBottomNav,
+        body.android-pip-active #mainContent,
+        body.android-pip-active #igBotBtn,
+        body.android-pip-active #igBotWindow,
+        body.android-pip-active #miniDownloadPopup,
+        body.android-pip-active #miniDownloadRestorePill,
+        body.android-pip-active #batchActionBar,
+        body.android-pip-active #watchView .player-header,
+        body.android-pip-active #watchView .player-info-section,
+        body.android-pip-active #watchView #upNextSidebar,
+        body.android-pip-active #watchView .floating-controls,
+        body.android-pip-active #watchView .floating-resize-handle {
+            display: none !important;
+        }
+        body.android-pip-active {
+            background: #000 !important;
+            overflow: hidden !important;
+        }
+        body.android-pip-active #watchView,
+        body.android-pip-active #watchView .player-container,
+        body.android-pip-active #watchView #watchMainContent,
+        body.android-pip-active #watchView #watchVideoArea,
+        body.android-pip-active #watchView #playerContainerWrapper,
+        body.android-pip-active #watchView #playerContainerWrapper iframe {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            min-width: 0 !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            border-radius: 0 !important;
+            background: #000 !important;
+            overflow: hidden !important;
+            transform: none !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            z-index: 9999 !important;
+        }
     </style>
 </head>
 <body class="custom-scrollbar">
@@ -2522,7 +2575,13 @@
                 appState.lastVideoEndHandledId = null;
                 ensureBackgroundAudioKeepAlive();
                 document.getElementById('global-pause-btn').innerHTML = '<i class="fa-solid fa-pause"></i>';
-            } else if (event.data === 2) { 
+                if (window.AndroidBridge && typeof window.AndroidBridge.setVideoPlayingState === 'function') {
+                    try { window.AndroidBridge.setVideoPlayingState(true); } catch (e) {}
+                }
+            } else if (event.data === 2) {
+                if (window.AndroidBridge && typeof window.AndroidBridge.setVideoPlayingState === 'function') {
+                    try { window.AndroidBridge.setVideoPlayingState(false); } catch (e) {}
+                } 
                 const msSinceLoad = Date.now() - (appState.lastVideoLoadTimestamp || 0);
                 if (msSinceLoad < 2500 && !appState.isVideoPaused) {
                     try { ytPlayer.playVideo(); } catch (e) {}
@@ -5790,6 +5849,7 @@
                         const iframe = event.target.getIframe();
                         if (iframe) {
                             iframe.setAttribute('allowfullscreen', 'true');
+                            iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
                             iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
                             const wvFocus = document.getElementById('watchView');
                             if (!appState.isMinimizedBg && wvFocus) wvFocus.focus({ preventScroll: true });
@@ -5968,9 +6028,51 @@
             return null;
         }
 
+        window.__onAndroidPipChanged = function(isInPip) {
+            if (isInPip) {
+                const view = document.getElementById('watchView');
+                if (view && appState.currentVideoId) {
+                    appState.isFloating = false;
+                    appState.isMinimizedBg = false;
+                    view.classList.remove('hidden', 'floating-mode', 'minimized-bg');
+                    view.classList.add('active');
+                }
+                document.body.classList.add('android-pip-active');
+                if (ytPlayer && typeof ytPlayer.playVideo === 'function' && !appState.isVideoPaused) {
+                    try { ytPlayer.playVideo(); } catch (e) {}
+                }
+            } else {
+                document.body.classList.remove('android-pip-active');
+                const view = document.getElementById('watchView');
+                if (view && appState.currentVideoId) {
+                    const container = view.querySelector('.player-container');
+                    resetFloatingContainerSize(container);
+                }
+            }
+        };
+
         async function openAlwaysOnTopPlayer() {
             let videoId = appState.currentVideoId;
             if (!videoId) return showToast("אין סרטון מתנגן כרגע");
+
+            // באפליקציית האנדרואיד: פתח חלון צף מערכתי אמיתי (Picture-in-Picture) על אותו נגן פעיל ללא שגיאה 153!
+            if (window.AndroidBridge && typeof window.AndroidBridge.enterPipMode === 'function') {
+                const view = document.getElementById('watchView');
+                if (view) {
+                    appState.isFloating = false;
+                    appState.isMinimizedBg = false;
+                    view.classList.remove('hidden', 'floating-mode', 'minimized-bg');
+                    view.classList.add('active');
+                }
+                document.body.classList.add('android-pip-active');
+                try {
+                    window.AndroidBridge.enterPipMode();
+                } catch (e) {
+                    document.body.classList.remove('android-pip-active');
+                    showToast("המכשיר לא תומך במצב תמונה-בתוך-תמונה (PiP)");
+                }
+                return;
+            }
 
             const view = document.getElementById('watchView');
             const container = view ? view.querySelector('.player-container') : null;
@@ -9068,6 +9170,10 @@
             resetFloatingContainerSize(container);
             document.body.style.overflow = 'auto'; 
             appState.currentVideoId = null; appState.isVideoPaused = true;
+            document.body.classList.remove('android-pip-active');
+            if (window.AndroidBridge && typeof window.AndroidBridge.setVideoPlayingState === 'function') {
+                try { window.AndroidBridge.setVideoPlayingState(false); } catch (e) {}
+            }
             document.getElementById('global-pause-btn').classList.add('hidden'); document.getElementById('return-to-video-btn').classList.add('hidden');
         }
 
