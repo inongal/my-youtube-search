@@ -2,7 +2,11 @@
 <html lang="he" dir="rtl" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f0f0f">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>YouTube</title>
     
@@ -247,20 +251,416 @@
         }
         .ai-btn-anim svg { animation: hue-shift 4s linear infinite; }
         .ai-btn-searching svg { animation: hue-shift 0.5s linear infinite; transform: scale(1.1); }
+
+        /* =========================================================
+           תמיכה מלאה בסמארטפונים ומכשירי אנדרואיד (Mobile & Android)
+           ========================================================= */
+        html {
+            max-width: 100%;
+            overflow-x: hidden;
+            -webkit-text-size-adjust: 100%;
+            overscroll-behavior-y: contain;
+        }
+        body {
+            max-width: 100%;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            touch-action: manipulation;
+        }
+
+        /* רקע כהה מאחורי תפריט הניווט הצדדי במובייל */
+        #mobileSidebarBackdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(3px);
+            z-index: 340;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+        body.mobile-drawer-open #mobileSidebarBackdrop {
+            display: block;
+            opacity: 1;
+        }
+        body.mobile-drawer-open {
+            overflow: hidden !important;
+        }
+
+        /* כותרת פנימית למגירת הניווט במובייל בלבד */
+        #mobileDrawerHeader {
+            display: none;
+        }
+
+        /* סרגל ניווט תחתון למובייל */
+        #mobileBottomNav {
+            display: none;
+        }
+
+        @media (max-width: 1023px) {
+            #mainSidebar {
+                display: flex !important;
+                position: fixed !important;
+                top: 0 !important;
+                right: 0 !important;
+                bottom: 0 !important;
+                width: 285px !important;
+                max-width: 85vw !important;
+                z-index: 350 !important;
+                transform: translateX(100%);
+                transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+                box-shadow: -8px 0 32px rgba(0, 0, 0, 0.7);
+                padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(24px + env(safe-area-inset-bottom, 0px)) 12px !important;
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior: contain;
+            }
+            #mainSidebar.sidebar-collapsed {
+                width: 285px !important;
+                padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(24px + env(safe-area-inset-bottom, 0px)) 12px !important;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-item {
+                justify-content: flex-start !important;
+                padding: 12px !important;
+                gap: 16px !important;
+            }
+            #mainSidebar.sidebar-collapsed .sidebar-item span,
+            #mainSidebar.sidebar-collapsed .uppercase {
+                display: inline !important;
+            }
+            body.mobile-drawer-open #mainSidebar {
+                transform: translateX(0) !important;
+            }
+            #mobileDrawerHeader {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 6px 8px 14px 8px;
+                margin-bottom: 8px;
+                border-bottom: 1px solid var(--border-color);
+                flex-shrink: 0;
+            }
+            #mainContent,
+            body.sidebar-is-collapsed #mainContent {
+                margin-right: 0 !important;
+                width: 100% !important;
+                max-width: 100vw !important;
+                padding: 14px 12px calc(92px + env(safe-area-inset-bottom, 0px)) 12px !important;
+            }
+
+            /* סרגל ניווט תחתון מהיר במובייל */
+            #mobileBottomNav {
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: calc(60px + env(safe-area-inset-bottom, 0px));
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                background-color: var(--bg-main);
+                border-top: 1px solid var(--border-color);
+                z-index: 140;
+                align-items: center;
+                justify-content: space-around;
+                box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.35);
+            }
+            .mobile-nav-btn {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 3px;
+                padding: 6px 2px;
+                color: var(--text-secondary);
+                font-size: 10px;
+                font-weight: 600;
+                background: transparent;
+                border: none;
+                cursor: pointer;
+                position: relative;
+                transition: color 0.15s ease;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .mobile-nav-btn i {
+                font-size: 18px;
+            }
+            .mobile-nav-btn.active {
+                color: #3b82f6;
+            }
+
+            /* מיקום כפתורים צפים מעל הסרגל התחתון במובייל */
+            #igBotBtn {
+                bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+                left: 14px !important;
+                width: 48px !important;
+                height: 48px !important;
+            }
+            #igBotWindow {
+                bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+                left: 10px !important;
+                right: 10px !important;
+                width: auto !important;
+                max-width: none !important;
+            }
+            #miniDownloadPopup,
+            #miniDownloadRestorePill {
+                bottom: calc(130px + env(safe-area-inset-bottom, 0px)) !important;
+                left: 12px !important;
+            }
+            #batchActionBar {
+                right: 0 !important;
+                left: 0 !important;
+                bottom: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
+                flex-wrap: wrap !important;
+                gap: 8px !important;
+                padding: 10px 12px !important;
+            }
+            .copy-toast {
+                bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+                max-width: 90vw;
+            }
+        }
+
+        /* כותרת עליונה דו-שורתית נקייה ומסודרת לסמארטפונים */
+        @media (max-width: 960px) {
+            header#appMainHeader {
+                height: auto !important;
+                min-height: 56px;
+                padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px 10px !important;
+                flex-wrap: wrap !important;
+                row-gap: 8px !important;
+                column-gap: 6px !important;
+            }
+            #headerBrandGroup {
+                gap: 8px !important;
+            }
+            #desktopNavArrows {
+                display: none !important;
+            }
+            #headerSearchWrap {
+                order: 3;
+                flex: 0 0 100% !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                gap: 6px !important;
+            }
+            #headerSearchWrap input#searchInput {
+                padding: 8px 12px !important;
+                font-size: 14px !important;
+            }
+            #headerSearchWrap #voiceSearchBtn,
+            #headerSearchWrap #aiSearchBtn {
+                padding-left: 10px !important;
+                padding-right: 10px !important;
+            }
+            #headerSearchWrap button[onclick="performSearch(false)"] {
+                padding-left: 14px !important;
+                padding-right: 14px !important;
+            }
+            #searchFiltersToggleBtn,
+            #pasteUrlsModalBtn {
+                padding: 8px 11px !important;
+            }
+            #headerActionsGroup {
+                gap: 6px !important;
+            }
+            #incognitoToggleBtn {
+                padding: 6px 10px !important;
+            }
+            #authContainer button {
+                padding: 6px 12px !important;
+                font-size: 12px !important;
+            }
+            #mainLayoutWrapper {
+                padding-top: var(--mobile-header-h, 112px) !important;
+            }
+
+            /* נגן וידאו מותאם למסך מלא וגלילה חלקה בסמארטפון */
+            #watchView:not(.floating-mode):not(.minimized-bg) {
+                padding: 0 !important;
+            }
+            #watchView:not(.floating-mode):not(.minimized-bg) .player-container,
+            #watchView:not(.floating-mode):not(.minimized-bg):not(.yt-compact-mode) .player-container,
+            #watchView:not(.floating-mode):not(.minimized-bg).yt-compact-mode .player-container {
+                width: 100vw !important;
+                max-width: 100vw !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                border-radius: 0 !important;
+                border: none !important;
+                padding-top: env(safe-area-inset-top, 0px);
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+            }
+            #watchView .player-header {
+                padding: 8px 10px !important;
+                gap: 6px !important;
+            }
+            #watchView .player-header h3#modalTitle {
+                font-size: 14px !important;
+            }
+            #compactModeBtn,
+            #alwaysOnTopBtn {
+                display: none !important;
+            }
+            #watchMainContent {
+                min-height: 0 !important;
+                flex: 1 1 auto !important;
+                overflow: hidden !important;
+            }
+            #watchVideoArea {
+                min-height: 0 !important;
+                flex: 1 1 auto !important;
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                overscroll-behavior: contain;
+            }
+            #watchView .player-info-section {
+                padding: 14px !important;
+            }
+            #watchView .player-info-section > div:first-child {
+                flex-direction: column !important;
+                gap: 10px !important;
+            }
+            #watchView .player-info-section h2#fullTitle {
+                font-size: 1.1rem !important;
+                line-height: 1.35 !important;
+            }
+
+            /* תצוגת תור במובייל: הווידאו למעלה והבאים בתור מתחת בגלילה חלקה */
+            #watchView.yt-queue-mode:not(.floating-mode):not(.minimized-bg) #watchMainContent {
+                flex-direction: column !important;
+            }
+            #watchView.yt-queue-mode:not(.floating-mode):not(.minimized-bg) #watchVideoArea {
+                width: 100% !important;
+                max-width: 100% !important;
+                flex: 0 0 auto !important;
+                max-height: 46dvh !important;
+            }
+            #watchView.yt-queue-mode:not(.floating-mode):not(.minimized-bg) #upNextSidebar {
+                width: 100% !important;
+                max-width: 100% !important;
+                flex: 1 1 auto !important;
+                min-height: 0 !important;
+                border-right: none !important;
+                border-top: 1px solid var(--border-color) !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
+
+            /* נגן צף פנימי במובייל מעל הסרגל התחתון */
+            #watchView.floating-mode {
+                left: 10px !important;
+                bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            #watchView.floating-mode .player-container {
+                width: min(290px, 78vw) !important;
+                height: calc(min(290px, 78vw) * 9 / 16) !important;
+                min-width: 220px !important;
+                min-height: 124px !important;
+            }
+            #watchView.floating-mode .floating-controls {
+                opacity: 1 !important;
+            }
+
+            /* גלילה נוחה במודאלים במובייל */
+            #configModal > div,
+            #searchFiltersPanel > div,
+            #pasteUrlsModal > div,
+            #customDialogModal > div {
+                max-height: 90dvh !important;
+                -webkit-overflow-scrolling: touch;
+            }
+        }
+
+        /* במסכי מגע: הצגת כפתורי פעולה על תמונות ללא צורך ב-Hover */
+        @media (hover: none), (max-width: 767px) {
+            .group\/img .opacity-0 {
+                opacity: 0.92 !important;
+            }
+            .video-card:hover img {
+                transform: none !important;
+            }
+        }
+
+        /* תיקון: הסתרה מוחלטת של סרגל הבחירה המרובה כאשר הוא סגור */
+        #batchActionBar.translate-y-full {
+            display: none !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+
+        /* הצגת סרגל הניווט התחתון גם בטאבלטים של אנדרואיד (בנוסף לפלאפונים) */
+        body.is-android-app #mobileBottomNav {
+            display: flex !important;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: calc(60px + env(safe-area-inset-bottom, 0px));
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            background-color: var(--bg-main);
+            border-top: 1px solid var(--border-color);
+            z-index: 140;
+            align-items: center;
+            justify-content: space-around;
+            box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.35);
+        }
+        body.is-android-app .mobile-nav-btn {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            padding: 6px 2px;
+            color: var(--text-secondary);
+            font-size: 10px;
+            font-weight: 600;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            position: relative;
+            transition: color 0.15s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body.is-android-app .mobile-nav-btn i { font-size: 18px; }
+        body.is-android-app .mobile-nav-btn.active { color: #3b82f6; }
+        body.is-android-app #mainContent {
+            padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.is-android-app #mainSidebar {
+            padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.is-android-app #igBotBtn {
+            bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.is-android-app #igBotWindow {
+            bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.is-android-app #miniDownloadPopup,
+        body.is-android-app #miniDownloadRestorePill {
+            bottom: calc(130px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.is-android-app #batchActionBar {
+            bottom: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.is-android-app .copy-toast {
+            bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+        }
     </style>
 </head>
 <body class="custom-scrollbar">
 
-    <header class="fixed top-0 left-0 right-0 h-16 border-b flex items-center justify-between px-6 z-[100]" style="background-color: var(--bg-main); border-color: var(--border-color);">
-        <div class="flex items-center gap-5">
-            <button onclick="toggleSidebar()" class="text-xl p-2 rounded-full transition" style="color: var(--text-primary);"><i class="fas fa-bars"></i></button>
+    <header id="appMainHeader" class="fixed top-0 left-0 right-0 h-16 border-b flex items-center justify-between px-6 z-[100]" style="background-color: var(--bg-main); border-color: var(--border-color);">
+        <div id="headerBrandGroup" class="flex items-center gap-5">
+            <button onclick="toggleSidebar()" aria-label="פתח תפריט ניווט" class="text-xl p-2 rounded-full transition" style="color: var(--text-primary);"><i class="fas fa-bars"></i></button>
             <div class="flex items-center gap-1 cursor-pointer" onclick="loadHomePage()">
                 <i class="fab fa-youtube text-[#ff0000] text-3xl"></i>
                 <span class="text-xl font-bold tracking-tight hidden md:inline" style="color: var(--text-primary);">YouTube</span>
             </div>
         </div>
 
-        <div class="flex items-center gap-2 mx-4" dir="ltr">
+        <div id="desktopNavArrows" class="flex items-center gap-2 mx-4" dir="ltr">
             <button id="navBackBtn" class="nav-btn" onclick="handleHistoryNav(-1)" title="אחורה" disabled>
                 <i class="fas fa-arrow-left"></i>
             </button>
@@ -269,7 +669,7 @@
             </button>
         </div>
 
-        <div class="flex-1 max-w-5xl flex items-center gap-2 px-4 relative z-50">
+        <div id="headerSearchWrap" class="flex-1 max-w-5xl flex items-center gap-2 px-4 relative z-50">
             <div class="flex w-full group relative">
                 <input type="text" id="searchInput" autocomplete="off" placeholder="חיפוש או הדבקת קישור / רשימת קישורים (סרטונים/ערוץ/פלייליסט)" 
                     class="w-full rounded-r-full py-2.5 px-5 outline-none transition text-right" style="background-color: var(--bg-input); border: 1px solid var(--border-color); border-left: none; color: var(--text-primary);">
@@ -311,7 +711,7 @@
             </button>
         </div>
 
-        <div class="flex items-center gap-4">
+        <div id="headerActionsGroup" class="flex items-center gap-4">
             <button id="return-to-video-btn" class="p-2 px-3 rounded-full hidden transition-colors border" style="color: var(--text-primary); background-color: var(--bg-surface); border-color: var(--border-color);" title="חזור לסרטון">
                 <i class="fa-solid fa-tv"></i>
             </button>
@@ -343,8 +743,18 @@
         </div>
     </header>
 
-    <div class="flex pt-16 min-h-screen">
+    <div id="mobileSidebarBackdrop" onclick="closeMobileSidebar()"></div>
+    <div id="mainLayoutWrapper" class="flex pt-16 min-h-screen">
         <aside id="mainSidebar" class="w-64 fixed right-0 top-16 bottom-0 hidden lg:flex flex-col overflow-y-auto custom-scrollbar border-l">
+            <div id="mobileDrawerHeader">
+                <div class="flex items-center gap-2 cursor-pointer" onclick="loadHomePage(); closeMobileSidebar();">
+                    <i class="fab fa-youtube text-[#ff0000] text-2xl"></i>
+                    <span class="text-lg font-bold" style="color: var(--text-primary);">YouTube Hub</span>
+                </div>
+                <button type="button" onclick="closeMobileSidebar()" class="w-9 h-9 rounded-full flex items-center justify-center transition hover:bg-white/10" style="color: var(--text-primary);" aria-label="סגור תפריט">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
             <nav class="space-y-1">
                 <div onclick="loadHomePage()" class="sidebar-item active" id="navHome">
                     <i class="fas fa-house text-lg"></i><span>דף הבית</span>
@@ -933,6 +1343,13 @@
                         <option value="light">בהיר</option>
                     </select>
                 </div>
+                <div class="flex items-center justify-between p-3 rounded-xl border" style="background-color: var(--bg-input); border-color: #3b82f6;">
+                    <div>
+                        <div class="text-xs font-bold" style="color: var(--text-primary);">שימוש ללא מפתח API (יוטיוב ישיר במכשיר)</div>
+                        <div class="text-[11px]" style="color: var(--text-muted);">חיפוש, ערוצים ופלייליסטים ישירות מהמכשיר ללא צורך ב-YouTube API Key</div>
+                    </div>
+                    <input type="checkbox" id="noApiModeCheckbox" class="w-5 h-5 accent-blue-600 cursor-pointer">
+                </div>
                 <div>
                     <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">YouTube Data API Key</label>
                     <input type="text" id="apiKeyInput" dir="ltr" onfocus="if(this.value.includes('•')) this.value='';" onblur="if(this.value==='') this.value=maskApiKey(localStorage.getItem('yt_api_key'));" class="w-full text-left border rounded-xl py-3 px-4 outline-none transition" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
@@ -1048,6 +1465,32 @@
             </div>
         </div>
     </div>
+
+
+    <!-- סרגל ניווט תחתון מהיר לסמארטפונים ואנדרואיד -->
+    <nav id="mobileBottomNav" aria-label="ניווט מהיר">
+        <button type="button" class="mobile-nav-btn active" id="mNavHome" onclick="loadHomePage()">
+            <i class="fas fa-house"></i>
+            <span>בית</span>
+        </button>
+        <button type="button" class="mobile-nav-btn" id="mNavResume" onclick="loadResumeTab()">
+            <i class="fas fa-play-circle"></i>
+            <span>המשך צפייה</span>
+        </button>
+        <button type="button" class="mobile-nav-btn" id="mNavDownloads" onclick="loadDownloadHistoryTab()">
+            <i class="fas fa-download"></i>
+            <span>הורדות</span>
+            <span id="mobileDownloadsBadge" class="hidden absolute top-1 right-1/4 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-cyan-600 text-white">0</span>
+        </button>
+        <button type="button" class="mobile-nav-btn" id="mNavPlaylists" onclick="loadAllPlaylistsHub()">
+            <i class="fas fa-list-ul"></i>
+            <span>רשימות</span>
+        </button>
+        <button type="button" class="mobile-nav-btn" id="mNavMenu" onclick="toggleSidebar()">
+            <i class="fas fa-bars"></i>
+            <span>תפריט</span>
+        </button>
+    </nav>
 
     <div id="toast" class="copy-toast">הודעה</div>
 
@@ -1257,7 +1700,8 @@
             tempQueue: [],
             igBotHistory: [],
             lastUpdatesCheck: 0,
-            isIncognitoMode: localStorage.getItem('yt_incognito_mode') === 'true'
+            isIncognitoMode: localStorage.getItem('yt_incognito_mode') === 'true',
+            noApiMode: localStorage.getItem('yt_no_api_mode') === 'true'
         };
 
         let ytPlayer = null;
@@ -1802,10 +2246,250 @@
             setTimeout(() => { toast.className = "copy-toast"; }, 3000);
         }
 
-        function toggleSidebar() {
-            document.body.classList.toggle('sidebar-is-collapsed');
-            document.getElementById('mainSidebar').classList.toggle('sidebar-collapsed');
+        function isMobileViewport() {
+            return window.innerWidth < 1024;
         }
+
+        function closeMobileSidebar() {
+            document.body.classList.remove('mobile-drawer-open');
+        }
+
+        function toggleSidebar() {
+            if (isMobileViewport()) {
+                document.body.classList.toggle('mobile-drawer-open');
+            } else {
+                document.body.classList.toggle('sidebar-is-collapsed');
+                document.getElementById('mainSidebar').classList.toggle('sidebar-collapsed');
+            }
+        }
+
+        // סגירה אוטומטית של מגירת הניווט במובייל בלחיצה על פריט ניווט + החלקה ימינה לסגירה
+        (function initMobileNavigationUX() {
+            const sidebar = document.getElementById('mainSidebar');
+            if (sidebar) {
+                sidebar.addEventListener('click', (e) => {
+                    if (isMobileViewport() && e.target.closest('.sidebar-item')) {
+                        setTimeout(closeMobileSidebar, 60);
+                    }
+                });
+                let touchStartX = 0;
+                let touchStartY = 0;
+                sidebar.addEventListener('touchstart', (e) => {
+                    if (!isMobileViewport() || !e.touches || !e.touches.length) return;
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                }, { passive: true });
+                sidebar.addEventListener('touchend', (e) => {
+                    if (!isMobileViewport() || !e.changedTouches || !e.changedTouches.length) return;
+                    const dx = e.changedTouches[0].clientX - touchStartX;
+                    const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+                    if (dx > 60 && dy < 80) {
+                        closeMobileSidebar();
+                    }
+                }, { passive: true });
+            }
+
+            // סנכרון גובה הכותרת העליונה במובייל כדי שהתוכן לעולם לא יוסתר או יגרום לבעיות גלילה
+            const headerEl = document.getElementById('appMainHeader');
+            const syncHeaderHeight = () => {
+                if (!headerEl) return;
+                if (window.innerWidth <= 960) {
+                    const h = Math.ceil(headerEl.getBoundingClientRect().height);
+                    if (h > 40) {
+                        document.documentElement.style.setProperty('--mobile-header-h', `${h + 4}px`);
+                    }
+                } else {
+                    document.body.classList.remove('mobile-drawer-open');
+                }
+            };
+            window.addEventListener('resize', syncHeaderHeight);
+            if (typeof ResizeObserver !== 'undefined' && headerEl) {
+                new ResizeObserver(syncHeaderHeight).observe(headerEl);
+            }
+            setTimeout(syncHeaderHeight, 100);
+        })();
+
+
+        // זיהוי אפליקציית אנדרואיד (טלפון או טאבלט) להצגת סרגל ניווט תחתון והתאמות מגע
+        (function detectAndroidAppClass() {
+            if (window.AndroidBridge || /Android/i.test(navigator.userAgent || '')) {
+                document.body.classList.add('is-android-app');
+            }
+        })();
+
+        // מנוע עבודה ללא מפתח API (דרך yt-dlp המובנה במכשיר האנדרואיד או גיבוי Piped/Invidious)
+        const __noApiPendingPromises = {};
+        window.__onAndroidNoApiResult = function(reqId, jsonStr, errStr) {
+            const p = __noApiPendingPromises[reqId];
+            if (!p) return;
+            delete __noApiPendingPromises[reqId];
+            if (errStr) {
+                p.reject(new Error(errStr));
+            } else {
+                try {
+                    p.resolve(JSON.parse(jsonStr));
+                } catch (e) {
+                    p.reject(e);
+                }
+            }
+        };
+
+        function isUsingNoApiMode() {
+            return Boolean(appState.noApiMode || !appState.apiKey);
+        }
+
+        function secondsToIsoDuration(sec) {
+            const total = Math.floor(Number(sec) || 0);
+            if (total <= 0) return '';
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            return 'PT' + (h ? h + 'H' : '') + (m ? m + 'M' : '') + s + 'S';
+        }
+
+        function callAndroidNoApi(target, limit = 15) {
+            return new Promise((resolve, reject) => {
+                if (window.AndroidBridge && typeof window.AndroidBridge.runNoApiQuery === 'function') {
+                    const reqId = 'na_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                    const timer = setTimeout(() => {
+                        if (__noApiPendingPromises[reqId]) {
+                            delete __noApiPendingPromises[reqId];
+                            reject(new Error('פג זמן ההמתנה לשליפה מהמכשיר'));
+                        }
+                    }, 30000);
+                    __noApiPendingPromises[reqId] = {
+                        resolve: (val) => { clearTimeout(timer); resolve(val); },
+                        reject: (err) => { clearTimeout(timer); reject(err); }
+                    };
+                    try {
+                        window.AndroidBridge.runNoApiQuery(reqId, String(target), Number(limit) || 15);
+                    } catch (e) {
+                        clearTimeout(timer);
+                        delete __noApiPendingPromises[reqId];
+                        reject(e);
+                    }
+                } else {
+                    reject(new Error('NO_ANDROID_BRIDGE'));
+                }
+            });
+        }
+
+        function normalizeNoApiEntryToItem(entry) {
+            if (!entry) return null;
+            const vid = entry.id || entry.url?.match(/(?:v=|youtu\.be\/|shorts\/)([a-zA-Z0-9_-]{11})/)?.[1];
+            if (!vid || !isValidVideoId(vid)) return null;
+            const thumb = (Array.isArray(entry.thumbnails) && entry.thumbnails.length > 0)
+                ? entry.thumbnails[entry.thumbnails.length - 1].url
+                : (entry.thumbnail || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`);
+            let pubDate = new Date().toISOString();
+            if (entry.upload_date && /^\d{8}$/.test(String(entry.upload_date))) {
+                const d = String(entry.upload_date);
+                pubDate = `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}T12:00:00Z`;
+            } else if (entry.timestamp) {
+                pubDate = new Date(Number(entry.timestamp) * 1000).toISOString();
+            }
+            return {
+                id: { kind: 'youtube#video', videoId: vid },
+                snippet: {
+                    title: entry.title || `סרטון (${vid})`,
+                    channelTitle: entry.channel || entry.uploader || '',
+                    channelId: entry.channel_id || entry.uploader_id || '',
+                    description: entry.description || '',
+                    thumbnails: { high: { url: thumb }, medium: { url: thumb }, default: { url: thumb } },
+                    publishedAt: pubDate
+                },
+                statistics: {
+                    viewCount: entry.view_count || 0,
+                    likeCount: entry.like_count || 0
+                },
+                contentDetails: {
+                    duration: secondsToIsoDuration(entry.duration)
+                }
+            };
+        }
+
+        async function searchNoApiFallback(query, limit = 15) {
+            // שלב 1: שליפה ישירה מהמכשיר דרך yt-dlp המובנה באפליקציית האנדרואיד
+            try {
+                const data = await callAndroidNoApi(`ytsearch${limit}:${query}`, limit);
+                const entries = Array.isArray(data?.entries) ? data.entries : (data?.id ? [data] : []);
+                return entries.map(normalizeNoApiEntryToItem).filter(Boolean);
+            } catch (e) {
+                // שלב 2: גיבוי לדפדפן רגיל דרך שרתי Piped/Invidious ציבוריים
+                const mirrors = [
+                    `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(query)}&filter=videos`,
+                    `https://api.piped.private.coffee/search?q=${encodeURIComponent(query)}&filter=videos`
+                ];
+                for (const url of mirrors) {
+                    try {
+                        const res = await fetch(url);
+                        if (!res.ok) continue;
+                        const data = await res.json();
+                        const list = (data.items || []).slice(0, limit).map(it => {
+                            const vid = (it.url || '').match(/v=([a-zA-Z0-9_-]{11})/)?.[1];
+                            if (!vid) return null;
+                            return {
+                                id: { kind: 'youtube#video', videoId: vid },
+                                snippet: {
+                                    title: it.title || '',
+                                    channelTitle: it.uploaderName || '',
+                                    channelId: (it.uploaderUrl || '').replace('/channel/', ''),
+                                    thumbnails: { high: { url: it.thumbnail || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` } },
+                                    publishedAt: it.uploaded > 0 ? new Date(it.uploaded).toISOString() : new Date().toISOString()
+                                },
+                                statistics: { viewCount: it.views || 0, likeCount: 0 },
+                                contentDetails: { duration: secondsToIsoDuration(it.duration) }
+                            };
+                        }).filter(Boolean);
+                        if (list.length > 0) return list;
+                    } catch (err) {}
+                }
+                throw e;
+            }
+        }
+
+        // תמיכה בכפתור "חזור" של אנדרואיד (Hardware / Gesture Back) מתוך ה-APK
+        window.__handleAndroidBack = function() {
+            if (document.body.classList.contains('mobile-drawer-open')) {
+                closeMobileSidebar();
+                return true;
+            }
+            const dialog = document.getElementById('customDialogModal');
+            if (dialog && !dialog.classList.contains('hidden')) {
+                document.getElementById('customDialogCancelBtn')?.click();
+                return true;
+            }
+            const cfg = document.getElementById('configModal');
+            if (cfg && cfg.style.display === 'flex') {
+                toggleConfig();
+                return true;
+            }
+            const filters = document.getElementById('searchFiltersPanel');
+            if (filters && !filters.classList.contains('hidden')) {
+                toggleSearchFiltersPanel(false);
+                return true;
+            }
+            const pasteModal = document.getElementById('pasteUrlsModal');
+            if (pasteModal && !pasteModal.classList.contains('hidden')) {
+                closePasteUrlsModal();
+                return true;
+            }
+            const igWin = document.getElementById('igBotWindow');
+            if (igWin && !igWin.classList.contains('hidden')) {
+                toggleIgBot();
+                return true;
+            }
+            const wv = document.getElementById('watchView');
+            if (wv && wv.classList.contains('active') && !wv.classList.contains('floating-mode') && !wv.classList.contains('minimized-bg')) {
+                minimizePlayer();
+                return true;
+            }
+            if (navIndex > 0) {
+                handleHistoryNav(-1);
+                return true;
+            }
+            return false;
+        };
 
         document.getElementById('resultsGrid').addEventListener('click', (e) => {
             if (appState.isSelectionMode) {
@@ -2783,6 +3467,17 @@
         };
 
         function pickDownloadFolderNative() {
+            if (window.AndroidBridge) {
+                const androidDir = (typeof window.AndroidBridge.getDownloadDir === 'function')
+                    ? window.AndroidBridge.getDownloadDir()
+                    : '/storage/emulated/0/Download/YouTubeHub';
+                const inp = document.getElementById('defaultDownloadFolderInput');
+                if (inp) inp.value = androidDir;
+                appState.defaultDownloadFolder = androidDir;
+                safeSetLocalStorage('yt_default_dl_folder', androidDir);
+                showToast(`באנדרואיד הקבצים נשמרים אוטומטית בתיקייה: ${androidDir}`);
+                return;
+            }
             showToast('פותח חלון בחירת תיקייה במחשב...');
             try {
                 const iframe = document.createElement('iframe');
@@ -2833,16 +3528,23 @@
             },
             updateBadge: () => {
                 const list = DownloadHistoryManager.getHistory();
-                const badge = document.getElementById('downloadsCountBadge');
-                if (!badge) return;
-                if (list.length > 0) {
-                    badge.innerText = list.length > 99 ? '99+' : list.length;
-                    badge.classList.remove('hidden');
-                } else {
-                    badge.classList.add('hidden');
-                }
+                const txt = list.length > 99 ? '99+' : String(list.length);
+                ['downloadsCountBadge', 'mobileDownloadsBadge'].forEach(bid => {
+                    const badge = document.getElementById(bid);
+                    if (!badge) return;
+                    if (list.length > 0) {
+                        badge.innerText = txt;
+                        badge.classList.remove('hidden');
+                    } else {
+                        badge.classList.add('hidden');
+                    }
+                });
             },
             notifyBridgeCommand: (queryParam) => {
+                if (window.AndroidBridge && typeof window.AndroidBridge.controlDownload === 'function') {
+                    try { window.AndroidBridge.controlDownload(String(queryParam || '')); } catch (e) {}
+                    return;
+                }
                 const bridgeBase = localStorage.getItem('yt_dl_bridge_url') || 'http://127.0.0.1:9876/status';
                 try {
                     const cmdUrl = `${bridgeBase}?${queryParam}&t=${Date.now()}`;
@@ -3045,6 +3747,12 @@
                 return updatedCount;
             },
             pollLocalStatusBridge: async () => {
+                if (window.AndroidBridge) {
+                    if (typeof window.AndroidBridge.requestStatusSync === 'function') {
+                        try { window.AndroidBridge.requestStatusSync(); } catch (e) {}
+                    }
+                    return;
+                }
                 const bridgeBase = localStorage.getItem('yt_dl_bridge_url') || 'http://127.0.0.1:9876/status';
                 let fetchedOk = false;
                 try {
@@ -3345,6 +4053,35 @@
             }
             __lastProtocolUrl = protocolUrl;
             __lastProtocolAt = nowMs;
+
+            // חיבור ישיר למנוע ההורדה המובנה באפליקציית האנדרואיד (APK)
+            if (window.AndroidBridge && typeof window.AndroidBridge.startDownload === 'function') {
+                try {
+                    window.AndroidBridge.startDownload(protocolUrl);
+                    recordIds.forEach(rid => {
+                        DownloadHistoryManager.updateStatus(
+                            rid,
+                            'pending',
+                            'מוריד כעת דרך מנוע yt-dlp המובנה באנדרואיד...',
+                            { subState: 'starting' }
+                        );
+                    });
+                } catch (err) {
+                    recordIds.forEach(rid => {
+                        DownloadHistoryManager.updateStatus(rid, 'failed', 'שגיאה בהפעלת מנוע ההורדה באנדרואיד');
+                    });
+                }
+                return;
+            }
+
+            // אם נפתח בדפדפן רגיל בנייד (ללא אפליקציית האנדרואיד)
+            if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) {
+                showToast('להורדה ישירה בנייד יש להפעיל את האפליקציה (APK) הכוללת את מנוע yt-dlp.');
+                recordIds.forEach(rid => {
+                    DownloadHistoryManager.updateStatus(rid, 'failed', 'הורדה ישירה בנייד זמינה דרך אפליקציית האנדרואיד (APK)');
+                });
+                return;
+            }
             let protocolHandled = false;
             const onBlur = () => { protocolHandled = true; };
             window.addEventListener('blur', onBlur, { once: true });
@@ -5955,6 +6692,7 @@
             const newDefaultDlFolder = (document.getElementById('defaultDownloadFolderInput')?.value || '').trim() || '%USERPROFILE%\\Downloads\\Video';
             const newShowDlPopup = document.getElementById('showDownloadPopupCheckbox').checked;
             const newShowCmdWindow = Boolean(document.getElementById('showCmdWindowCheckbox')?.checked);
+            const newNoApiMode = Boolean(document.getElementById('noApiModeCheckbox')?.checked);
             const newTheme = document.getElementById('themeSelect').value;
             
             if (newKey.includes("•") || newKey === "") {
@@ -5964,8 +6702,10 @@
                 newGeminiKey = localStorage.getItem('yt_gemini_api_key') || "";
             }
 
-            if (!newKey) return showToast("נא להזין YouTube API Key לפחות.");
+            if (!newKey && !newNoApiMode) return showToast("נא להזין YouTube API Key או להפעיל 'שימוש ללא מפתח API'.");
             
+            appState.noApiMode = newNoApiMode;
+            safeSetLocalStorage('yt_no_api_mode', String(appState.noApiMode));
             appState.apiKey = newKey;
             appState.geminiApiKey = newGeminiKey;
             appState.clientId = newClientId;
@@ -6022,6 +6762,7 @@
             const savedDefaultDlFolder = localStorage.getItem('yt_default_dl_folder') || '%USERPROFILE%\\Downloads\\Video';
             const savedShowDlPopup = localStorage.getItem('yt_show_dl_popup') !== 'false';
             const savedShowCmdWindow = localStorage.getItem('yt_show_cmd_window') === 'true';
+            const savedNoApiMode = localStorage.getItem('yt_no_api_mode') === 'true';
             const storedTheme = localStorage.getItem('yt_theme');
 
             if(savedKey) document.getElementById('apiKeyInput').value = maskApiKey(savedKey);
@@ -6037,6 +6778,9 @@
             appState.showCmdWindow = savedShowCmdWindow;
             const showCmdCb = document.getElementById('showCmdWindowCheckbox');
             if (showCmdCb) showCmdCb.checked = savedShowCmdWindow;
+            appState.noApiMode = savedNoApiMode;
+            const noApiCb = document.getElementById('noApiModeCheckbox');
+            if (noApiCb) noApiCb.checked = savedNoApiMode;
             updateMiniCmdToggleUI();
             if(storedTheme) document.getElementById('themeSelect').value = storedTheme;
             
@@ -6047,8 +6791,8 @@
             updateUnwatchedOnlyBtnUI();
             DownloadHistoryManager.updateBadge();
 
-            if(savedKey) { 
-                appState.apiKey = savedKey; 
+            if(savedKey || savedNoApiMode) { 
+                appState.apiKey = savedKey || ""; 
                 appState.geminiApiKey = savedGeminiKey;
                 appState.clientId = savedClient;
                 if (appState.clientId) initAuth();
@@ -6062,7 +6806,7 @@
                 } else {
                     loadHomePage();
                 }
-                checkAllUpdates();
+                if (savedKey && !savedNoApiMode) checkAllUpdates();
             } 
             else { toggleConfig(); }
         };
@@ -6591,10 +7335,30 @@
                 document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50 animate-pulse" style="color: var(--text-secondary);">בונה פיד דף הבית מותאם אישית והמשך צפייה...</div>`;
             }
 
-            if (!appState.apiKey) {
-                if (resumeFormatted.length === 0) {
-                    document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50" style="color: var(--text-secondary);">אין כרגע סרטונים בהמשך צפייה.<br>הגדר מפתח API בהגדרות או התחל לצפות בסרטונים כדי למלא את דף הבית.</div>`;
-                    appState.currentRenderedItems = [];
+            if (isUsingNoApiMode()) {
+                if (activeFilter === 'resume') {
+                    updateHomeTitleUI(resumeFormatted.length, 0);
+                    if (resumeFormatted.length > 0) renderResults(resumeFormatted, true);
+                    else {
+                        document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50" style="color: var(--text-secondary);">אין כרגע סרטונים ברשימת המשך צפייה.</div>`;
+                        appState.currentRenderedItems = [];
+                    }
+                    return;
+                }
+                try {
+                    const recentSearches = JSON.parse(localStorage.getItem('yt_recent_searches') || '[]');
+                    const localHist = JSON.parse(localStorage.getItem('yt_local_history') || '[]');
+                    const seed = recentSearches[0] || localHist[0]?.channel || 'מוזיקה ישראלית';
+                    const recItems = await searchNoApiFallback(seed, 10);
+                    const filteredRec = recItems.filter(r => !resumeIdSet.has(r.id.videoId));
+                    updateHomeTitleUI(resumeFormatted.length, filteredRec.length);
+                    const combined = activeFilter === 'recommended' ? filteredRec : [...resumeFormatted, ...filteredRec];
+                    if (combined.length > 0) renderResults(combined, true);
+                } catch (e) {
+                    if (resumeFormatted.length === 0) {
+                        document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50" style="color: var(--text-secondary);">מצב ללא מפתח API פעיל — חפש כל סרטון או הדבק קישור בשורת החיפוש למעלה.</div>`;
+                        appState.currentRenderedItems = [];
+                    }
                 }
                 return;
             }
@@ -7222,6 +7986,23 @@
                 else if (!appState.currentVideoId) { document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50 animate-pulse" style="color: var(--text-secondary);">מחפש...</div>`; }
             }
 
+            if (isUsingNoApiMode()) {
+                try {
+                    document.getElementById('pagination').classList.add('hidden');
+                    const noApiItems = await searchNoApiFallback(appState.query, Math.min(25, Math.max(appState.maxResults || 12, 12)));
+                    if (noApiItems.length === 0) {
+                        document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-60" style="color: var(--text-secondary);">לא נמצאו תוצאות בחיפוש הישיר במכשיר.</div>`;
+                        appState.currentRenderedItems = [];
+                    } else {
+                        renderResults(noApiItems, true);
+                    }
+                } catch (err) {
+                    console.error("No-API search error:", err);
+                    document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 text-red-500">שגיאה בחיפוש ללא API (${escapeHtml(err.message || '')}).</div>`;
+                }
+                return;
+            }
+
             try {
                 // אם מופעל סינון אורך מדויק או מינימום צפיות, שלוף יותר תוצאות מה-API כדי להציג מספיק סרטונים שעומדים בטווח המדויק
                 const fetchCount = (exactDur.hasExact || minViews > 0) ? Math.min(50, Math.max(appState.maxResults * 3, 30)) : appState.maxResults;
@@ -7316,6 +8097,27 @@
         async function fetchAndRenderVideos(ids, clear) {
             const cleanIds = extractVideoIdsFromUrls(ids);
             if (!cleanIds.length) return;
+            if (isUsingNoApiMode()) {
+                try {
+                    const results = [];
+                    for (const vid of cleanIds.slice(0, 15)) {
+                        try {
+                            const info = await callAndroidNoApi(`https://www.youtube.com/watch?v=${vid}`, 1);
+                            const norm = normalizeNoApiEntryToItem(info);
+                            if (norm) results.push(norm);
+                        } catch (e) {
+                            results.push({
+                                id: { kind: 'youtube#video', videoId: vid },
+                                snippet: { title: `סרטון (${vid})`, channelTitle: 'YouTube', thumbnails: { high: { url: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` } }, publishedAt: new Date().toISOString() },
+                                statistics: { viewCount: 0, likeCount: 0 },
+                                contentDetails: { duration: '' }
+                            });
+                        }
+                    }
+                    renderResults(results, clear);
+                } catch (e) { console.error(e); }
+                return;
+            }
             try {
                 let allItems = [];
                 for (let i = 0; i < cleanIds.length; i += 50) {
@@ -7810,6 +8612,17 @@
                 const navItem = document.getElementById(id);
                 if(navItem) navItem.classList.add('active');
             }
+            document.querySelectorAll('.mobile-nav-btn').forEach(el => el.classList.remove('active'));
+            const mobileMap = {
+                navHome: 'mNavHome',
+                navResume: 'mNavResume',
+                navDownloads: 'mNavDownloads'
+            };
+            const mId = mobileMap[id] || (appState.searchContext === 'playlists_hub' ? 'mNavPlaylists' : '');
+            if (mId) {
+                const mEl = document.getElementById(mId);
+                if (mEl) mEl.classList.add('active');
+            }
         }
 
         function renderNormalizedComments(normalizedComments, sourceNote = '') {
@@ -8145,6 +8958,29 @@
             
             if (appState.isYouTubeMode) populateUpNext();
 
+            if (isUsingNoApiMode()) {
+                try {
+                    const info = await callAndroidNoApi(`https://www.youtube.com/watch?v=${id}`, 1);
+                    if (info) {
+                        const descText = info.description || '';
+                        document.getElementById('modalDesc').innerHTML = safeLinkifyWithTimestamps(descText);
+                        const viewsNum = Number(info.view_count || 0).toLocaleString();
+                        document.getElementById('modalStats').innerText = `${viewsNum} צפיות`;
+                        renderChapters(descText);
+                        if (info.title) {
+                            document.getElementById('modalTitle').innerText = info.title;
+                            document.getElementById('fullTitle').innerText = info.title;
+                        }
+                        if (info.channel || info.uploader) {
+                            const chT = info.channel || info.uploader;
+                            if (modalChannelTitle) modalChannelTitle.innerText = chT;
+                        }
+                    }
+                } catch (e) {}
+                updateWatchLaterButtonUI(id);
+                document.getElementById('commentsList').innerHTML = '<p style="color: var(--text-secondary);">מצב ללא API פעיל (תגובות זמינות עם מפתח API).</p>';
+                return;
+            }
             try {
                 const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${id}&key=${appState.apiKey}`);
                 const data = await res.json();
