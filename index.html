@@ -2556,11 +2556,8 @@
         }, true);
 
         function onPlayerStateChange(event) {
-            // אם חלון ה-PiP פתוח כרגע, השהה מיד את הנגן הראשי אם הוא מנסה לנגן, ותן רק ל-PiP לנגן ולהעביר לסרטון הבא!
+            // אם חלון ה-PiP פתוח כרגע, ה-PiP עצמו אחראי על המעבר לסרטון הבא בתוך ה-PiP (ולא הנגן הראשי!)
             if (pipWindowRef && !pipWindowRef.closed) {
-                if (event.data === 1 && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-                    try { ytPlayer.pauseVideo(); } catch (e) {}
-                }
                 return;
             }
             if (event.data === 0) {
@@ -6081,21 +6078,11 @@
             const initialTimeSec = getCurrentPlaybackSeconds(videoId);
             savePlaybackTimeToResume(videoId, initialTimeSec, true);
 
-            // השהה לחלוטין את הנגן הראשי בזמן ש-PiP פתוח — רק הנגן הצף מנגן תמונה+שמע (ללא כפילות וללא חוסר סנכרון!)
+            // השהה זמנית את הנגן הראשי עד שחלון ה-PiP מתחיל לנגן כדי שיתחילו מסונכרנים יחד!
             const initialVideoIdAtPipOpen = videoId;
-            appState.isVideoPaused = true;
-            const forcePauseMainPlayer = () => {
-                if (!ytPlayer) return;
-                try { if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo(); } catch (e) {}
-                try {
-                    const mainIframe = document.querySelector('#playerContainerWrapper iframe') || document.getElementById('playerFrame');
-                    if (mainIframe && mainIframe.contentWindow) {
-                        mainIframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [], id: 1, channel: 'widget' }), '*');
-                        mainIframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*');
-                    }
-                } catch (e) {}
-            };
-            forcePauseMainPlayer();
+            if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+                try { ytPlayer.pauseVideo(); } catch (e) {}
+            }
 
             if (activeExternalTimer) {
                 clearInterval(activeExternalTimer);
@@ -6134,8 +6121,6 @@
         .btn:hover { background: #1d4ed8; }
         .btn-sec { background: rgba(0, 0, 0, 0.75); }
         .btn-sec:hover { background: rgba(59, 130, 246, 0.9); }
-        .unmute-pill { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(239, 68, 68, 0.95); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; padding: 7px 16px; font-size: 13px; font-weight: bold; cursor: pointer; z-index: 60; box-shadow: 0 4px 16px rgba(0,0,0,0.65); display: none; }
-        .unmute-pill.show { display: inline-flex; align-items: center; gap: 6px; }
     </style>
 </head>
 <body>
@@ -6143,53 +6128,50 @@
         <button class="btn" id="backToMainBtn">החזר לחלון הרגיל</button>
         <button class="btn btn-sec" id="pipNextVideoBtn">הבא בתור ⏭</button>
     </div>
-    <button class="unmute-pill" id="pipUnmuteBtn">🔊 לחץ להפעלת קול</button>
     <div id="pipMount" data-frame-id="ytPipFrame"><span id="ytPipFrame" style="display:none;"></span></div>
 </body>
 </html>`);
                     doc.close();
 
                     let pipTrackedTime = initialTimeSec;
+                    let pipExpectedStartSec = initialTimeSec;
                     let pipTotalDuration = appState.lastKnownDurationSec || parseDurationToSeconds(appState.currentVideoDetails?.duration || '') || 0;
                     let pipIsPlaying = false;
                     let pipConfirmedPlayingOnce = false;
-                    let pipUnmuteSent = false;
                     let lastInfoDeliveryMs = 0;
                     let hasRestored = false;
                     let pipAdvancingLock = false;
                     let pipPlayEnforcerInterval = null;
                     let pipIframeEl = null;
+                    let lastSeekSyncMs = 0;
 
                     const pipMount = doc.getElementById('pipMount');
-                    const pipUnmuteBtn = doc.getElementById('pipUnmuteBtn');
 
-                    const sendPipCommand = (funcName, argsArr = []) => {
+                    const sendPipPlayCommand = (extraFunc = null, extraArgs = []) => {
                         if (!pipIframeEl || !pipIframeEl.contentWindow) return;
                         try {
                             const win = pipIframeEl.contentWindow;
                             win.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
-                            win.postMessage(JSON.stringify({ event: 'command', func: funcName, args: argsArr, id: 1, channel: 'widget' }), '*');
-                            win.postMessage(JSON.stringify({ event: 'command', func: funcName, args: argsArr }), '*');
+                            win.postMessage(JSON.stringify({ event: 'listening', id: 'pipIframe', channel: 'widget' }), '*');
+                            if (extraFunc) {
+                                win.postMessage(JSON.stringify({ event: 'command', func: extraFunc, args: extraArgs, id: 1, channel: 'widget' }), '*');
+                                win.postMessage(JSON.stringify({ event: 'command', func: extraFunc, args: extraArgs, id: 'pipIframe', channel: 'widget' }), '*');
+                                win.postMessage(JSON.stringify({ event: 'command', func: extraFunc, args: extraArgs }), '*');
+                            }
+                            win.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [], id: 1, channel: 'widget' }), '*');
+                            win.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [], id: 'pipIframe', channel: 'widget' }), '*');
+                            win.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
                         } catch (e) {}
                     };
-
-                    if (pipUnmuteBtn) {
-                        pipUnmuteBtn.addEventListener('click', () => {
-                            sendPipCommand('unMute', []);
-                            sendPipCommand('setVolume', [100]);
-                            sendPipCommand('playVideo', []);
-                            pipUnmuteBtn.classList.remove('show');
-                        });
-                    }
 
                     const loadVideoInPipIframe = (targetVidId, startSec) => {
                         if (!pipMount) return;
                         videoId = targetVidId;
                         appState.currentVideoId = targetVidId;
                         pipTrackedTime = Math.max(0, Math.floor(Number(startSec) || 0));
+                        pipExpectedStartSec = pipTrackedTime;
                         pipIsPlaying = false;
                         pipConfirmedPlayingOnce = false;
-                        pipUnmuteSent = false;
                         pipAdvancingLock = false;
 
                         if (pipPlayEnforcerInterval) {
@@ -6197,8 +6179,11 @@
                             pipPlayEnforcerInterval = null;
                         }
 
+                        // בדיוק כמו בגרסה שעבדה חלק: mute=1 בחלון ה-PiP מבטיח ניגון אוטומטי מיידי ב-100% ללא כפתור הפעלה אדום,
+                        // ובמקביל הנגן הראשי (שכבר קיבל הרשאת קול) מסונכרן אליו במדויק (עד 0.2 שנ') עם הגנה מפני פרסומת שונה!
                         const embedUrl = new URL(`https://www.youtube.com/embed/${encodeURIComponent(targetVidId)}`);
                         embedUrl.searchParams.set('autoplay', '1');
+                        embedUrl.searchParams.set('mute', '1');
                         embedUrl.searchParams.set('enablejsapi', '1');
                         embedUrl.searchParams.set('rel', '0');
                         embedUrl.searchParams.set('fs', '1');
@@ -6223,7 +6208,7 @@
 
                         pipIframeEl.onload = () => {
                             try { pipWin.focus(); pipIframeEl.focus(); } catch (e) {}
-                            sendPipCommand('playVideo', []);
+                            sendPipPlayCommand();
                         };
 
                         pipIframeEl.setAttribute('src', embedUrl.toString());
@@ -6231,13 +6216,13 @@
                         let attempts = 0;
                         pipPlayEnforcerInterval = setInterval(() => {
                             attempts++;
-                            if (pipWin.closed || pipConfirmedPlayingOnce || attempts > 50) {
+                            if (pipWin.closed || pipConfirmedPlayingOnce || attempts > 100) {
                                 clearInterval(pipPlayEnforcerInterval);
                                 pipPlayEnforcerInterval = null;
                                 return;
                             }
-                            sendPipCommand('playVideo', []);
-                        }, 180);
+                            sendPipPlayCommand();
+                        }, 120);
                     };
 
                     const advanceToNextInPip = () => {
@@ -6276,7 +6261,54 @@
                         if (nextCandidate.fromQueue && appState.searchContext === 'queue') {
                             loadQueueTab(true);
                         }
+                        if (ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === 'function') {
+                            try {
+                                ytPlayer.loadVideoById({ videoId: nextV.id, startSeconds: 0 });
+                                ytPlayer.pauseVideo();
+                            } catch (e) {}
+                        }
                         loadVideoInPipIframe(nextV.id, 0);
+                    };
+
+                    const syncMainAudioWithPip = (shouldPlay, targetTimeSec = null, pipRate = null) => {
+                        if (!ytPlayer || !ytPlayerReady) return;
+                        try {
+                            // מניעת אי-התאמה בזמן פרסומת: אם אחד הנגנים מנגן פרסומת (או שה-PiP עוד בפרסומת לפני נקודת ההתחלה) - השהה את הסאונד של הנגן הראשי עד שיחזרו לאותו סרטון!
+                            const mainVidData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
+                            const mainPlayingId = mainVidData && mainVidData.video_id ? String(mainVidData.video_id) : '';
+                            const mainOnAd = Boolean(mainPlayingId && mainPlayingId !== videoId);
+                            const pipOnPreRollAd = Boolean(pipExpectedStartSec > 8 && targetTimeSec !== null && targetTimeSec < (pipExpectedStartSec - 4));
+
+                            if (!shouldPlay || mainOnAd || pipOnPreRollAd) {
+                                const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                                if (mst === 1) ytPlayer.pauseVideo();
+                                return;
+                            }
+
+                            if (pipExpectedStartSec > 0 && targetTimeSec !== null && targetTimeSec >= pipExpectedStartSec - 2) {
+                                pipExpectedStartSec = 0;
+                            }
+
+                            if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                            if (pipRate && typeof ytPlayer.setPlaybackRate === 'function' && typeof ytPlayer.getPlaybackRate === 'function') {
+                                if (ytPlayer.getPlaybackRate() !== pipRate) ytPlayer.setPlaybackRate(pipRate);
+                            }
+
+                            if (targetTimeSec !== null && typeof ytPlayer.getCurrentTime === 'function' && typeof ytPlayer.seekTo === 'function') {
+                                const mainCur = ytPlayer.getCurrentTime() || 0;
+                                const drift = Math.abs(mainCur - targetTimeSec);
+                                const nowMs = Date.now();
+                                if (drift > 0.25 && (nowMs - lastSeekSyncMs > 900 || drift > 1.5)) {
+                                    lastSeekSyncMs = nowMs;
+                                    ytPlayer.seekTo(targetTimeSec, true);
+                                }
+                            }
+                            const mainState = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                            if (mainState !== 1) {
+                                ytPlayer.playVideo();
+                                sendDirectPlayToMainIframe();
+                            }
+                        } catch (e) {}
                     };
 
                     const onPipMessage = (ev) => {
@@ -6287,7 +6319,7 @@
                             if (!data) return;
 
                             if (data.event === 'onReady' || data.event === 'initialDelivery') {
-                                sendPipCommand('playVideo', []);
+                                sendPipPlayCommand();
                             } else if (data.event === 'onStateChange') {
                                 if (data.info === 0) {
                                     advanceToNextInPip();
@@ -6298,29 +6330,34 @@
                                         clearInterval(pipPlayEnforcerInterval);
                                         pipPlayEnforcerInterval = null;
                                     }
-
+                                    syncMainAudioWithPip(true, pipTrackedTime);
+                                } else if (data.info === 3) {
+                                    // בזמן שה-PiP טוען (Buffering), השהה לרגע את הסאונד כדי שלא יברח קדימה!
+                                    syncMainAudioWithPip(false);
                                 } else if (data.info === 5 || data.info === -1) {
-                                    if (!pipConfirmedPlayingOnce) sendPipCommand('playVideo', []);
+                                    if (!pipConfirmedPlayingOnce) {
+                                        sendPipPlayCommand();
+                                    }
                                 } else if (data.info === 2) {
-                                    if (!pipConfirmedPlayingOnce) sendPipCommand('playVideo', []);
-                                    else pipIsPlaying = false;
+                                    if (!pipConfirmedPlayingOnce) {
+                                        sendPipPlayCommand();
+                                    } else {
+                                        pipIsPlaying = false;
+                                        syncMainAudioWithPip(false);
+                                    }
                                 }
                             } else if (data.event === 'infoDelivery' && data.info) {
                                 if (typeof data.info.duration === 'number' && data.info.duration > 0) {
                                     pipTotalDuration = data.info.duration;
                                     appState.lastKnownDurationSec = data.info.duration;
                                 }
-                                if (typeof data.info.muted === 'boolean' && pipUnmuteBtn) {
-                                    if (data.info.muted && pipConfirmedPlayingOnce) {
-                                        pipUnmuteBtn.classList.add('show');
-                                    } else {
-                                        pipUnmuteBtn.classList.remove('show');
-                                    }
-                                }
                                 if (typeof data.info.currentTime === 'number' && data.info.currentTime > 0) {
                                     pipTrackedTime = data.info.currentTime;
                                     lastInfoDeliveryMs = Date.now();
                                     savePlaybackTimeToResume(videoId, pipTrackedTime);
+                                    if (pipIsPlaying) {
+                                        syncMainAudioWithPip(true, pipTrackedTime, data.info.playbackRate || null);
+                                    }
                                 }
                                 if (typeof data.info.playerState === 'number') {
                                     if (data.info.playerState === 0) {
@@ -6334,11 +6371,14 @@
                                             clearInterval(pipPlayEnforcerInterval);
                                             pipPlayEnforcerInterval = null;
                                         }
-
+                                        syncMainAudioWithPip(true, pipTrackedTime, data.info.playbackRate || null);
+                                    } else if (data.info.playerState === 3) {
+                                        syncMainAudioWithPip(false);
                                     } else if (!pipConfirmedPlayingOnce && (data.info.playerState === 5 || data.info.playerState === -1 || data.info.playerState === 2)) {
-                                        sendPipCommand('playVideo', []);
+                                        sendPipPlayCommand();
                                     } else if (data.info.playerState === 2 && pipConfirmedPlayingOnce) {
                                         pipIsPlaying = false;
+                                        syncMainAudioWithPip(false);
                                     }
                                 }
                             }
@@ -6349,9 +6389,6 @@
                     window.addEventListener('message', onPipMessage);
 
                     loadVideoInPipIframe(videoId, initialTimeSec);
-                    forcePauseMainPlayer();
-                    setTimeout(forcePauseMainPlayer, 250);
-                    setTimeout(forcePauseMainPlayer, 800);
 
                     activeExternalTimer = setInterval(() => {
                         if (pipWin.closed) {
@@ -6359,11 +6396,6 @@
                             activeExternalTimer = null;
                             return;
                         }
-                        try {
-                            if (ytPlayer && typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
-                                forcePauseMainPlayer();
-                            }
-                        } catch (e) {}
                         if (pipIsPlaying && (Date.now() - lastInfoDeliveryMs > 1400)) {
                             pipTrackedTime += 1;
                             savePlaybackTimeToResume(videoId, pipTrackedTime);
@@ -6408,6 +6440,7 @@
 
                         if (ytPlayer && ytPlayerReady && videoId === initialVideoIdAtPipOpen && typeof ytPlayer.seekTo === 'function') {
                             try {
+                                if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
                                 ytPlayer.seekTo(finalResumeSec, true);
                                 ytPlayer.playVideo();
                                 sendDirectPlayToMainIframe();
@@ -6443,7 +6476,7 @@
                     document.getElementById('return-to-video-btn').classList.remove('hidden');
                     document.body.style.overflow = 'auto';
 
-                    showToast("הנגן הצף פעיל בסנכרון מלא מאותה נקודה!");
+                    showToast("הנגן הצף פעיל ומתנגן מאותה נקודה שבה עצרת!");
                     return;
                 } catch (err) {
                     console.warn("Document PiP fallback to popup:", err);
