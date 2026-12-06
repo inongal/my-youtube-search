@@ -2215,7 +2215,15 @@
 
         function runBackgroundPlaybackTick() {
             if (!ytPlayer || !appState.currentVideoId) return;
-            if (pipWindowRef && !pipWindowRef.closed) return;
+            if (appState.isOpeningPip || (pipWindowRef && !pipWindowRef.closed) || (popupWindowRef && !popupWindowRef.closed)) {
+                try {
+                    if (typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
+                        if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+                        ytPlayer.pauseVideo();
+                    }
+                } catch (e) {}
+                return;
+            }
             try {
                 const state = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
                 const curT = typeof ytPlayer.getCurrentTime === 'function' ? ytPlayer.getCurrentTime() : 0;
@@ -2556,8 +2564,14 @@
         }, true);
 
         function onPlayerStateChange(event) {
-            // אם חלון ה-PiP פתוח כרגע, ה-PiP עצמו אחראי על המעבר לסרטון הבא בתוך ה-PiP (ולא הנגן הראשי!)
-            if (pipWindowRef && !pipWindowRef.closed) {
+            // אם חלון ה-PiP פתוח או נפתח כרגע, השתק ועצור מיד את הנגן הראשי כדי למנוע השמעה כפולה לחלוטין!
+            if (appState.isOpeningPip || (pipWindowRef && !pipWindowRef.closed) || (popupWindowRef && !popupWindowRef.closed)) {
+                if (event.data === 1 && ytPlayer) {
+                    try {
+                        if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+                        if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                    } catch (e) {}
+                }
                 return;
             }
             if (event.data === 0) {
@@ -3756,7 +3770,7 @@
                         const finalSpd = speed !== undefined ? speed : (targetRec.speed || '');
                         const finalConn = entryConn || targetRec.connections || getDefaultDownloadConnections();
 
-                        if (targetRec.status !== normStatus || targetRec.reason !== reasonText || targetRec.percent !== finalPct || targetRec.eta !== finalEta || targetRec.subState !== subState || targetRec.connections !== finalConn) {
+                        if (targetRec.status !== normStatus || targetRec.reason !== reasonText || targetRec.percent !== finalPct || targetRec.eta !== finalEta || targetRec.speed !== finalSpd || targetRec.subState !== subState || targetRec.connections !== finalConn) {
                             targetRec.status = normStatus;
                             targetRec.subState = subState;
                             targetRec.reason = reasonText;
@@ -3802,6 +3816,7 @@
                 }
                 return updatedCount;
             },
+            _isPollingBridge: false,
             pollLocalStatusBridge: async () => {
                 if (window.AndroidBridge) {
                     if (typeof window.AndroidBridge.requestStatusSync === 'function') {
@@ -3809,11 +3824,13 @@
                     }
                     return;
                 }
+                if (DownloadHistoryManager._isPollingBridge) return;
+                DownloadHistoryManager._isPollingBridge = true;
                 const bridgeBase = localStorage.getItem('yt_dl_bridge_url') || 'http://127.0.0.1:9876/status';
                 let fetchedOk = false;
                 try {
                     const controller = new AbortController();
-                    const timer = setTimeout(() => controller.abort(), 900);
+                    const timer = setTimeout(() => controller.abort(), 600);
                     const pollUrl = `${bridgeBase}?t=${Date.now()}`;
                     const res = await fetch(pollUrl, { signal: controller.signal, cache: 'no-store' });
                     clearTimeout(timer);
@@ -3838,10 +3855,11 @@
                         s.src = `http://127.0.0.1:9876/status?callback=__onYtDlpStatusUpdate&t=${Date.now()}`;
                         s.async = true;
                         s.onerror = () => { s.remove(); };
-                        s.onload = () => { setTimeout(() => s.remove(), 200); };
+                        s.onload = () => { setTimeout(() => s.remove(), 120); };
                         document.body.appendChild(s);
                     } catch (e) {}
                 }
+                DownloadHistoryManager._isPollingBridge = false;
             },
             renderMiniPopup: () => {
                 const popup = document.getElementById('miniDownloadPopup');
@@ -4035,14 +4053,21 @@
             DownloadHistoryManager.applyExternalReport(data, 'תוכנת ההורדה');
         };
 
+        let __dlPollTickCount = 0;
         setInterval(() => {
+            __dlPollTickCount++;
             const list = DownloadHistoryManager.getHistory();
             const hasPending = list.some(r => r.status === 'pending');
-            if (hasPending || appState.searchContext === 'download_history') {
+            if (hasPending) {
                 DownloadHistoryManager.pollLocalStatusBridge();
+                DownloadHistoryManager.renderMiniPopup();
+            } else if (appState.searchContext === 'download_history' && (__dlPollTickCount % 3 === 0)) {
+                DownloadHistoryManager.pollLocalStatusBridge();
+                DownloadHistoryManager.renderMiniPopup();
+            } else if (__dlPollTickCount % 3 === 0) {
+                DownloadHistoryManager.renderMiniPopup();
             }
-            DownloadHistoryManager.renderMiniPopup();
-        }, 1000);
+        }, 350);
 
         function findVideoMetadataById(videoId) {
             if (appState.currentVideoId === videoId && appState.currentVideoDetails) {
@@ -4604,9 +4629,20 @@
             const list = DownloadHistoryManager.getHistory();
             const item = list.find(r => r.recordId === recordId);
             if (!item) return;
+            const wasPaused = item.status === 'paused';
             DownloadHistoryManager.notifyBridgeCommand(`cancel=${encodeURIComponent(item.id)}`);
+            // אם ההורדה הייתה מושהית (או שהתוכנה כבר נסגרה), הפעל ניקוי שקט למחיקת הקבצים הזמניים בתיקיית temp
+            if (wasPaused && !window.AndroidBridge && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') && isValidVideoId(item.id)) {
+                try {
+                    const iframe = document.createElement('iframe');
+                    iframe.style.display = 'none';
+                    iframe.src = `ytdlp://__cancel__/${encodeURIComponent(item.id)}`;
+                    document.body.appendChild(iframe);
+                    setTimeout(() => { if (document.body.contains(iframe)) document.body.removeChild(iframe); }, 2500);
+                } catch (e) {}
+            }
             DownloadHistoryManager.updateStatus(recordId, 'cancelled', 'ההורדה בוטלה על ידי המשתמש', { eta: 'בוטל', speed: '', subState: 'done' });
-            showToast(`ההורדה בוטלה (${item.title})`);
+            showToast(`ההורדה בוטלה והקבצים הזמניים נמחקו (${item.title})`);
         }
 
         async function retrySingleDownload(recordId) {
@@ -6078,10 +6114,15 @@
             const initialTimeSec = getCurrentPlaybackSeconds(videoId);
             savePlaybackTimeToResume(videoId, initialTimeSec, true);
 
-            // השהה זמנית את הנגן הראשי עד שחלון ה-PiP מתחיל לנגן כדי שיתחילו מסונכרנים יחד!
+            // עצירה והשתקה מוחלטת של הנגן הראשי לפני פתיחת החלון הצף - מונע 100% השמעה כפולה וחוסר סנכרון!
             const initialVideoIdAtPipOpen = videoId;
-            if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-                try { ytPlayer.pauseVideo(); } catch (e) {}
+            appState.isOpeningPip = true;
+            appState.isVideoPaused = true;
+            if (ytPlayer) {
+                try {
+                    if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+                    if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                } catch (e) {}
             }
 
             if (activeExternalTimer) {
@@ -6099,42 +6140,43 @@
                         height: 270
                     });
                     pipWindowRef = pipWin;
+                    appState.isOpeningPip = false;
 
+                    // שמירה על המסמך המקורי של Document PiP ללא doc.open()/doc.write() כדי לא לאבד את הרשאת ה-Autoplay של כרום!
                     const doc = pipWin.document;
-                    doc.open();
-                    doc.write(`<!DOCTYPE html>
-<html lang="he" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="referrer" content="strict-origin-when-cross-origin">
-    <link rel="preconnect" href="https://www.youtube.com" crossorigin>
-    <link rel="preconnect" href="https://www.google.com" crossorigin>
-    <title>${escapeHtml(appState.currentVideoDetails?.title || 'YouTube Floating Player')}</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font-family: Assistant, sans-serif; }
-        #pipMount { width: 100%; height: 100%; position: relative; background: #000; }
-        #pipMount iframe { width: 100% !important; height: 100% !important; border: none !important; display: block !important; position: absolute !important; inset: 0 !important; }
-        .top-bar { position: fixed; top: 0; left: 0; right: 0; padding: 8px 12px; background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent); display: flex; justify-content: space-between; align-items: center; gap: 8px; opacity: 0; transition: opacity 0.2s; z-index: 50; }
-        body:hover .top-bar { opacity: 1; }
-        .btn { background: rgba(37, 99, 235, 0.9); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: bold; cursor: pointer; backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
-        .btn:hover { background: #1d4ed8; }
-        .btn-sec { background: rgba(0, 0, 0, 0.75); }
-        .btn-sec:hover { background: rgba(59, 130, 246, 0.9); }
-    </style>
-</head>
-<body>
-    <div class="top-bar">
-        <button class="btn" id="backToMainBtn">החזר לחלון הרגיל</button>
-        <button class="btn btn-sec" id="pipNextVideoBtn">הבא בתור ⏭</button>
-    </div>
-    <div id="pipMount" data-frame-id="ytPipFrame"><span id="ytPipFrame" style="display:none;"></span></div>
-</body>
-</html>`);
-                    doc.close();
+                    doc.documentElement.lang = 'he';
+                    doc.documentElement.dir = 'rtl';
+                    doc.title = appState.currentVideoDetails?.title || 'YouTube Floating Player';
+
+                    const refMeta = doc.createElement('meta');
+                    refMeta.name = 'referrer';
+                    refMeta.content = 'strict-origin-when-cross-origin';
+                    doc.head.appendChild(refMeta);
+
+                    const styleEl = doc.createElement('style');
+                    styleEl.textContent = `
+                        * { box-sizing: border-box; margin: 0; padding: 0; }
+                        html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font-family: Assistant, sans-serif; }
+                        #pipMount { width: 100%; height: 100%; position: relative; background: #000; }
+                        #pipMount iframe { width: 100% !important; height: 100% !important; border: none !important; display: block !important; position: absolute !important; inset: 0 !important; }
+                        .top-bar { position: fixed; top: 0; left: 0; right: 0; padding: 8px 12px; background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent); display: flex; justify-content: space-between; align-items: center; gap: 8px; opacity: 0; transition: opacity 0.2s; z-index: 50; }
+                        body:hover .top-bar { opacity: 1; }
+                        .btn { background: rgba(37, 99, 235, 0.9); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: bold; cursor: pointer; backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+                        .btn:hover { background: #1d4ed8; }
+                        .btn-sec { background: rgba(0, 0, 0, 0.75); }
+                        .btn-sec:hover { background: rgba(59, 130, 246, 0.9); }
+                    `;
+                    doc.head.appendChild(styleEl);
+
+                    doc.body.innerHTML = `
+                        <div class="top-bar">
+                            <button class="btn" id="backToMainBtn">החזר לחלון הרגיל</button>
+                            <button class="btn btn-sec" id="pipNextVideoBtn">הבא בתור ⏭</button>
+                        </div>
+                        <div id="pipMount"></div>
+                    `;
 
                     let pipTrackedTime = initialTimeSec;
-                    let pipExpectedStartSec = initialTimeSec;
                     let pipTotalDuration = appState.lastKnownDurationSec || parseDurationToSeconds(appState.currentVideoDetails?.duration || '') || 0;
                     let pipIsPlaying = false;
                     let pipConfirmedPlayingOnce = false;
@@ -6143,23 +6185,16 @@
                     let pipAdvancingLock = false;
                     let pipPlayEnforcerInterval = null;
                     let pipIframeEl = null;
-                    let lastSeekSyncMs = 0;
 
                     const pipMount = doc.getElementById('pipMount');
 
-                    const sendPipPlayCommand = (extraFunc = null, extraArgs = []) => {
+                    const sendPipPlayCommand = () => {
                         if (!pipIframeEl || !pipIframeEl.contentWindow) return;
                         try {
                             const win = pipIframeEl.contentWindow;
                             win.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
-                            win.postMessage(JSON.stringify({ event: 'listening', id: 'pipIframe', channel: 'widget' }), '*');
-                            if (extraFunc) {
-                                win.postMessage(JSON.stringify({ event: 'command', func: extraFunc, args: extraArgs, id: 1, channel: 'widget' }), '*');
-                                win.postMessage(JSON.stringify({ event: 'command', func: extraFunc, args: extraArgs, id: 'pipIframe', channel: 'widget' }), '*');
-                                win.postMessage(JSON.stringify({ event: 'command', func: extraFunc, args: extraArgs }), '*');
-                            }
+                            win.postMessage(JSON.stringify({ event: 'command', func: 'unMute', args: [], id: 1, channel: 'widget' }), '*');
                             win.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [], id: 1, channel: 'widget' }), '*');
-                            win.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [], id: 'pipIframe', channel: 'widget' }), '*');
                             win.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
                         } catch (e) {}
                     };
@@ -6169,7 +6204,6 @@
                         videoId = targetVidId;
                         appState.currentVideoId = targetVidId;
                         pipTrackedTime = Math.max(0, Math.floor(Number(startSec) || 0));
-                        pipExpectedStartSec = pipTrackedTime;
                         pipIsPlaying = false;
                         pipConfirmedPlayingOnce = false;
                         pipAdvancingLock = false;
@@ -6179,11 +6213,9 @@
                             pipPlayEnforcerInterval = null;
                         }
 
-                        // בדיוק כמו בגרסה שעבדה חלק: mute=1 בחלון ה-PiP מבטיח ניגון אוטומטי מיידי ב-100% ללא כפתור הפעלה אדום,
-                        // ובמקביל הנגן הראשי (שכבר קיבל הרשאת קול) מסונכרן אליו במדויק (עד 0.2 שנ') עם הגנה מפני פרסומת שונה!
+                        // נגן יחיד בלבד בתוך החלון הצף (autoplay=1 עם קול, ללא השמעה כפולה מהחלון הראשי!)
                         const embedUrl = new URL(`https://www.youtube.com/embed/${encodeURIComponent(targetVidId)}`);
                         embedUrl.searchParams.set('autoplay', '1');
-                        embedUrl.searchParams.set('mute', '1');
                         embedUrl.searchParams.set('enablejsapi', '1');
                         embedUrl.searchParams.set('rel', '0');
                         embedUrl.searchParams.set('fs', '1');
@@ -6198,11 +6230,10 @@
                         if (!pipIframeEl) {
                             pipIframeEl = doc.createElement('iframe');
                             pipIframeEl.id = 'pipIframe';
-                            pipIframeEl.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+                            pipIframeEl.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
                             pipIframeEl.setAttribute('allowfullscreen', 'true');
-                            const hiddenMarker = pipMount.querySelector('#ytPipFrame');
+                            pipIframeEl.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
                             pipMount.innerHTML = '';
-                            if (hiddenMarker) pipMount.appendChild(hiddenMarker);
                             pipMount.appendChild(pipIframeEl);
                         }
 
@@ -6211,18 +6242,19 @@
                             sendPipPlayCommand();
                         };
 
-                        pipIframeEl.setAttribute('src', embedUrl.toString());
+                        try { pipWin.focus(); } catch (e) {}
+                        pipIframeEl.src = embedUrl.toString();
 
                         let attempts = 0;
                         pipPlayEnforcerInterval = setInterval(() => {
                             attempts++;
-                            if (pipWin.closed || pipConfirmedPlayingOnce || attempts > 100) {
+                            if (pipWin.closed || pipConfirmedPlayingOnce || attempts > 35) {
                                 clearInterval(pipPlayEnforcerInterval);
                                 pipPlayEnforcerInterval = null;
                                 return;
                             }
                             sendPipPlayCommand();
-                        }, 120);
+                        }, 150);
                     };
 
                     const advanceToNextInPip = () => {
@@ -6261,54 +6293,7 @@
                         if (nextCandidate.fromQueue && appState.searchContext === 'queue') {
                             loadQueueTab(true);
                         }
-                        if (ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === 'function') {
-                            try {
-                                ytPlayer.loadVideoById({ videoId: nextV.id, startSeconds: 0 });
-                                ytPlayer.pauseVideo();
-                            } catch (e) {}
-                        }
                         loadVideoInPipIframe(nextV.id, 0);
-                    };
-
-                    const syncMainAudioWithPip = (shouldPlay, targetTimeSec = null, pipRate = null) => {
-                        if (!ytPlayer || !ytPlayerReady) return;
-                        try {
-                            // מניעת אי-התאמה בזמן פרסומת: אם אחד הנגנים מנגן פרסומת (או שה-PiP עוד בפרסומת לפני נקודת ההתחלה) - השהה את הסאונד של הנגן הראשי עד שיחזרו לאותו סרטון!
-                            const mainVidData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
-                            const mainPlayingId = mainVidData && mainVidData.video_id ? String(mainVidData.video_id) : '';
-                            const mainOnAd = Boolean(mainPlayingId && mainPlayingId !== videoId);
-                            const pipOnPreRollAd = Boolean(pipExpectedStartSec > 8 && targetTimeSec !== null && targetTimeSec < (pipExpectedStartSec - 4));
-
-                            if (!shouldPlay || mainOnAd || pipOnPreRollAd) {
-                                const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                                if (mst === 1) ytPlayer.pauseVideo();
-                                return;
-                            }
-
-                            if (pipExpectedStartSec > 0 && targetTimeSec !== null && targetTimeSec >= pipExpectedStartSec - 2) {
-                                pipExpectedStartSec = 0;
-                            }
-
-                            if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                            if (pipRate && typeof ytPlayer.setPlaybackRate === 'function' && typeof ytPlayer.getPlaybackRate === 'function') {
-                                if (ytPlayer.getPlaybackRate() !== pipRate) ytPlayer.setPlaybackRate(pipRate);
-                            }
-
-                            if (targetTimeSec !== null && typeof ytPlayer.getCurrentTime === 'function' && typeof ytPlayer.seekTo === 'function') {
-                                const mainCur = ytPlayer.getCurrentTime() || 0;
-                                const drift = Math.abs(mainCur - targetTimeSec);
-                                const nowMs = Date.now();
-                                if (drift > 0.25 && (nowMs - lastSeekSyncMs > 900 || drift > 1.5)) {
-                                    lastSeekSyncMs = nowMs;
-                                    ytPlayer.seekTo(targetTimeSec, true);
-                                }
-                            }
-                            const mainState = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                            if (mainState !== 1) {
-                                ytPlayer.playVideo();
-                                sendDirectPlayToMainIframe();
-                            }
-                        } catch (e) {}
                     };
 
                     const onPipMessage = (ev) => {
@@ -6319,7 +6304,7 @@
                             if (!data) return;
 
                             if (data.event === 'onReady' || data.event === 'initialDelivery') {
-                                sendPipPlayCommand();
+                                if (!pipConfirmedPlayingOnce) sendPipPlayCommand();
                             } else if (data.event === 'onStateChange') {
                                 if (data.info === 0) {
                                     advanceToNextInPip();
@@ -6330,20 +6315,13 @@
                                         clearInterval(pipPlayEnforcerInterval);
                                         pipPlayEnforcerInterval = null;
                                     }
-                                    syncMainAudioWithPip(true, pipTrackedTime);
-                                } else if (data.info === 3) {
-                                    // בזמן שה-PiP טוען (Buffering), השהה לרגע את הסאונד כדי שלא יברח קדימה!
-                                    syncMainAudioWithPip(false);
                                 } else if (data.info === 5 || data.info === -1) {
-                                    if (!pipConfirmedPlayingOnce) {
-                                        sendPipPlayCommand();
-                                    }
+                                    if (!pipConfirmedPlayingOnce) sendPipPlayCommand();
                                 } else if (data.info === 2) {
-                                    if (!pipConfirmedPlayingOnce) {
-                                        sendPipPlayCommand();
-                                    } else {
+                                    if (pipConfirmedPlayingOnce) {
                                         pipIsPlaying = false;
-                                        syncMainAudioWithPip(false);
+                                    } else {
+                                        sendPipPlayCommand();
                                     }
                                 }
                             } else if (data.event === 'infoDelivery' && data.info) {
@@ -6355,9 +6333,6 @@
                                     pipTrackedTime = data.info.currentTime;
                                     lastInfoDeliveryMs = Date.now();
                                     savePlaybackTimeToResume(videoId, pipTrackedTime);
-                                    if (pipIsPlaying) {
-                                        syncMainAudioWithPip(true, pipTrackedTime, data.info.playbackRate || null);
-                                    }
                                 }
                                 if (typeof data.info.playerState === 'number') {
                                     if (data.info.playerState === 0) {
@@ -6371,14 +6346,10 @@
                                             clearInterval(pipPlayEnforcerInterval);
                                             pipPlayEnforcerInterval = null;
                                         }
-                                        syncMainAudioWithPip(true, pipTrackedTime, data.info.playbackRate || null);
-                                    } else if (data.info.playerState === 3) {
-                                        syncMainAudioWithPip(false);
                                     } else if (!pipConfirmedPlayingOnce && (data.info.playerState === 5 || data.info.playerState === -1 || data.info.playerState === 2)) {
                                         sendPipPlayCommand();
                                     } else if (data.info.playerState === 2 && pipConfirmedPlayingOnce) {
                                         pipIsPlaying = false;
-                                        syncMainAudioWithPip(false);
                                     }
                                 }
                             }
@@ -6408,6 +6379,7 @@
                     const restoreFromPip = () => {
                         if (hasRestored) return;
                         hasRestored = true;
+                        appState.isOpeningPip = false;
                         activeExternalRestoreFn = null;
                         if (pipPlayEnforcerInterval) {
                             clearInterval(pipPlayEnforcerInterval);
@@ -6479,9 +6451,11 @@
                     showToast("הנגן הצף פעיל ומתנגן מאותה נקודה שבה עצרת!");
                     return;
                 } catch (err) {
+                    appState.isOpeningPip = false;
                     console.warn("Document PiP fallback to popup:", err);
                 }
             }
+            appState.isOpeningPip = false;
 
             const width = 480;
             const height = 270;
