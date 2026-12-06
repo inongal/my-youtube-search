@@ -5812,6 +5812,10 @@
                         videoId: videoId,
                         startSeconds: cleanStart
                     });
+                    if (!appState.userChangedVolume) {
+                        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(100);
+                    }
                     ytPlayer.playVideo();
                 } catch (e) {
                     try { ytPlayer.loadVideoById(videoId, cleanStart); } catch (e2) {}
@@ -5894,6 +5898,10 @@
                                 event.target.loadVideoById({ videoId: target.videoId, startSeconds: target.startSeconds || 0 });
                             } else if (target.startSeconds > 0) {
                                 event.target.seekTo(target.startSeconds, true);
+                            }
+                            if (!appState.userChangedVolume) {
+                                if (typeof event.target.unMute === 'function') event.target.unMute();
+                                if (typeof event.target.setVolume === 'function') event.target.setVolume(100);
                             }
                             if (!appState.isVideoPaused) {
                                 event.target.playVideo();
@@ -6144,7 +6152,7 @@
 
             // השבתה והשתקה של הנגן בחלון הרגיל בלבד (לעולם לא משתיקים את החלון הצף!)
             const initialVideoIdAtPipOpen = videoId;
-            const initialVolume = (ytPlayer && typeof ytPlayer.getVolume === 'function') ? Math.round(ytPlayer.getVolume()) : 100;
+            const initialVolume = (appState.userChangedVolume && ytPlayer && typeof ytPlayer.getVolume === 'function') ? Math.round(ytPlayer.getVolume()) : 100;
             appState.isOpeningPip = true;
             appState.isVideoPaused = true;
             if (ytPlayer) {
@@ -6206,12 +6214,15 @@
         #pipMount iframe { width: 100% !important; height: 100% !important; border: none !important; display: block !important; position: absolute !important; inset: 0 !important; }
         #pipOsd { pointer-events: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 40; padding: 7px 14px; border-radius: 14px; background: rgba(0,0,0,0.82); color: #fff; font-weight: bold; font-size: 14px; border: 1px solid rgba(255,255,255,0.18); backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.15s; }
         #pipOsd.show { opacity: 1; }
-        .bottom-bar { flex: 0 0 42px; height: 42px; width: 100%; padding: 0 10px; background: #161616; border-top: 1px solid #2b2b2b; display: flex; align-items: center; justify-content: space-between; gap: 8px; user-select: none; }
-        .nav-group { display: flex; align-items: center; gap: 6px; }
-        .btn { background: #262626; color: #f3f4f6; border: 1px solid #3a3a3a; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background 0.15s, border-color 0.15s; white-space: nowrap; }
+        .bottom-bar { flex: 0 0 42px; height: 42px; width: 100%; padding: 0 10px; background: #161616; border-top: 1px solid #2b2b2b; display: flex; align-items: center; justify-content: center; gap: 8px; user-select: none; }
+        .nav-group { display: flex; align-items: center; justify-content: center; gap: 10px; direction: ltr; }
+        .btn { background: #262626; color: #f3f4f6; border: 1px solid #3a3a3a; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.15s, border-color 0.15s; white-space: nowrap; }
         .btn:hover { background: #363636; border-color: #555; }
-        .btn-primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
-        .btn-primary:hover { background: #1d4ed8; }
+        .btn-icon { font-size: 13px; line-height: 1; }
+        @media (max-width: 340px) {
+            .btn-label { display: none; }
+            .btn { padding: 6px 12px; }
+        }
     </style>
 </head>
 <body tabindex="-1">
@@ -6220,11 +6231,10 @@
         <div id="pipOsd"></div>
     </div>
     <div class="bottom-bar">
-        <div class="nav-group">
-            <button class="btn" id="pipPrevVideoBtn" title="הסרטון הקודם (Shift+P)">⏮ הקודם</button>
-            <button class="btn" id="pipNextVideoBtn" title="הסרטון הבא (Shift+N)">הבא ⏭</button>
+        <div class="nav-group" dir="ltr">
+            <button class="btn" id="pipPrevVideoBtn" title="הסרטון הקודם (Shift+P)"><span class="btn-icon">⏮</span><span class="btn-label">הקודם</span></button>
+            <button class="btn" id="pipNextVideoBtn" title="הסרטון הבא (Shift+N)"><span class="btn-label">הבא</span><span class="btn-icon">⏭</span></button>
         </div>
-        <button class="btn btn-primary" id="backToMainBtn" title="חזור לנגן בחלון הרגיל">החזר לחלון הרגיל</button>
     </div>
 </body>
 </html>`);
@@ -6596,10 +6606,6 @@
                     };
 
                     activeExternalRestoreFn = restoreFromPip;
-
-                    doc.getElementById('backToMainBtn').addEventListener('click', () => {
-                        restoreFromPip();
-                    });
 
                     const pipPrevBtn = doc.getElementById('pipPrevVideoBtn');
                     if (pipPrevBtn) {
@@ -7170,6 +7176,7 @@
                     const curVol = typeof ytPlayer.getVolume === 'function' ? ytPlayer.getVolume() : 100;
                     const delta = key === 'ArrowUp' ? 5 : -5;
                     const nextVol = Math.min(100, Math.max(0, Math.round(curVol + delta)));
+                    appState.userChangedVolume = true;
                     if (nextVol > 0 && typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
                     if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(nextVol);
                     const icon = nextVol === 0 ? 'fas fa-volume-mute' : (nextVol < 50 ? 'fas fa-volume-down' : 'fas fa-volume-up');
