@@ -700,6 +700,183 @@
             pointer-events: auto !important;
             z-index: 9999 !important;
         }
+
+        /* =========================================================
+           תפריט הגדרות בסגנון Windows 11 (קטגוריות, תתי-קטגוריות ומתגי הזזה)
+           ========================================================= */
+        .win-settings-shell {
+            width: min(920px, 94vw);
+            height: min(84vh, 720px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 22px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+        }
+        .win-settings-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: row;
+            overflow: hidden;
+        }
+        .win-settings-nav {
+            width: 240px;
+            flex-shrink: 0;
+            border-left: 1px solid var(--border-color);
+            background-color: var(--bg-main);
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            overflow-y: auto;
+        }
+        .win-nav-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            text-align: right;
+            position: relative;
+            transition: background 0.15s, color 0.15s;
+        }
+        .win-nav-item:hover {
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+        }
+        .win-nav-item.active {
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+            font-weight: 700;
+        }
+        .win-nav-item.active::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 9px;
+            bottom: 9px;
+            width: 3.5px;
+            border-radius: 4px;
+            background-color: #3b82f6;
+        }
+        .win-settings-pane {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow-y: auto;
+            padding: 22px 26px;
+        }
+        .win-subcat-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin: 18px 0 10px 0;
+            letter-spacing: 0.02em;
+        }
+        .win-subcat-title:first-child {
+            margin-top: 0;
+        }
+        .win-card-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input);
+            margin-bottom: 10px;
+        }
+        .win-card-row-col {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input);
+            margin-bottom: 10px;
+        }
+        /* מתג הזזה בסגנון Windows 11 (ללא סימון V) */
+        .win-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            user-select: none;
+            flex-shrink: 0;
+        }
+        .win-toggle input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+            pointer-events: none;
+        }
+        .win-toggle-track {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            border-radius: 999px;
+            background-color: transparent;
+            border: 1.5px solid var(--text-muted);
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .win-toggle-thumb {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background-color: var(--text-secondary);
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+        }
+        .win-toggle input:checked + .win-toggle-track {
+            background-color: #2563eb;
+            border-color: #2563eb;
+        }
+        .win-toggle input:checked + .win-toggle-track .win-toggle-thumb {
+            transform: translateX(-20px);
+            background-color: #ffffff;
+        }
+        .win-toggle-state {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            min-width: 30px;
+            text-align: center;
+        }
+        @media (max-width: 640px) {
+            .win-settings-shell {
+                width: 96vw;
+                height: 90dvh;
+            }
+            .win-settings-nav {
+                width: 165px;
+                padding: 10px 6px;
+            }
+            .win-nav-item {
+                padding: 10px 10px;
+                font-size: 12px;
+                gap: 8px;
+            }
+            .win-settings-pane {
+                padding: 14px;
+            }
+        }
+
     </style>
 </head>
 <body class="custom-scrollbar">
@@ -1180,6 +1357,10 @@
         </div>
         <div class="flex items-center gap-3">
             <select id="batchQualitySelect" class="text-sm rounded-lg px-3 py-2 outline-none hidden sm:block border" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
+                <option value="2160">2160p (4K)</option>
+                <option value="2160_subs">2160p + כתוביות</option>
+                <option value="1440">1440p (2K)</option>
+                <option value="1440_subs">1440p + כתוביות</option>
                 <option value="1080">1080p</option>
                 <option value="1080_subs">1080p + כתוביות</option>
                 <option value="720">720p</option>
@@ -1276,12 +1457,12 @@
 
                                 <div class="flex items-center gap-2 px-3 py-1.5 rounded-full transition border" style="background-color: var(--bg-surface); border-color: var(--border-color);">
                                     <select id="watchDlQuality" class="bg-transparent text-sm outline-none cursor-pointer" style="color: var(--text-secondary);">
+                                        <option value="2160" style="background-color: var(--bg-surface);">2160p (4K)</option>
+                                        <option value="1440" style="background-color: var(--bg-surface);">1440p (2K)</option>
                                         <option value="1080" style="background-color: var(--bg-surface);">1080p</option>
-                                        <option value="1080_subs" style="background-color: var(--bg-surface);">1080p + כתוביות</option>
                                         <option value="720" style="background-color: var(--bg-surface);">720p</option>
-                                        <option value="720_subs" style="background-color: var(--bg-surface);">720p + כתוביות</option>
                                         <option value="480" style="background-color: var(--bg-surface);">480p</option>
-                                        <option value="480_subs" style="background-color: var(--bg-surface);">480p + כתוביות</option>
+                                        <option value="subs_he" style="background-color: var(--bg-surface);">כתו'</option>
                                         <option value="audio" style="background-color: var(--bg-surface);">שמע (MP3)</option>
                                     </select>
                                     <div class="w-px h-4" style="background-color: var(--border-light);"></div>
@@ -1383,125 +1564,246 @@
         </div>
     </div>
 
-    <div id="configModal" class="fixed inset-0 z-[300] flex items-center justify-center p-4 overflow-y-auto custom-scrollbar">
-        <div class="p-6 sm:p-8 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto custom-scrollbar border shadow-2xl my-auto" style="background-color: var(--bg-card); border-color: var(--border-color);">
-            <h2 class="text-2xl font-bold mb-2 text-center" style="color: var(--text-primary);">הגדרות מערכת</h2>
-            <p class="text-xs text-center mb-6" style="color: var(--text-muted);">ניהול מפתחות, נתונים ועיצוב</p>
-            <div class="space-y-5 text-right">
-                <div>
-                    <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">ערכת נושא</label>
-                    <select id="themeSelect" class="w-full border rounded-xl py-3 px-4 outline-none transition" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
-                        <option value="system">ברירת מחדל של המערכת</option>
-                        <option value="dark">כהה</option>
-                        <option value="light">בהיר</option>
-                    </select>
-                </div>
-                <div class="flex items-center justify-between p-3 rounded-xl border" style="background-color: var(--bg-input); border-color: #3b82f6;">
-                    <div>
-                        <div class="text-xs font-bold" style="color: var(--text-primary);">שימוש ללא מפתח API (יוטיוב ישיר במכשיר)</div>
-                        <div class="text-[11px]" style="color: var(--text-muted);">חיפוש, ערוצים ופלייליסטים ישירות מהמכשיר ללא צורך ב-YouTube API Key</div>
-                    </div>
-                    <input type="checkbox" id="noApiModeCheckbox" class="w-5 h-5 accent-blue-600 cursor-pointer">
-                </div>
-                <div>
-                    <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">YouTube Data API Key</label>
-                    <input type="text" id="apiKeyInput" dir="ltr" onfocus="if(this.value.includes('•')) this.value='';" onblur="if(this.value==='') this.value=maskApiKey(localStorage.getItem('yt_api_key'));" class="w-full text-left border rounded-xl py-3 px-4 outline-none transition" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
-                </div>
-                <div>
-                    <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">Gemini API Key (לחיפוש חכם)</label>
-                    <input type="text" id="geminiApiKeyInput" dir="ltr" onfocus="if(this.value.includes('•')) this.value='';" onblur="if(this.value==='') this.value=maskApiKey(localStorage.getItem('yt_gemini_api_key'));" class="w-full text-left border rounded-xl py-3 px-4 outline-none transition" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
-                </div>
-                <div>
-                    <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">Google Client ID</label>
-                    <input type="text" id="clientIdInput" class="w-full border rounded-xl py-3 px-4 outline-none transition" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">מספר תוצאות לחיפוש (1-50)</label>
-                        <input type="number" id="maxResultsInput" min="1" max="50" value="12" class="w-full border rounded-xl py-3 px-4 outline-none transition" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
+    <div id="configModal" class="fixed inset-0 z-[300] items-center justify-center p-4" onclick="if(event.target === this) toggleConfig();">
+        <div class="win-settings-shell" onclick="event.stopPropagation();">
+            <!-- כותרת עליונה בסגנון Windows 11 Settings -->
+            <div class="px-6 py-4 flex items-center justify-between border-b flex-shrink-0" style="border-color: var(--border-color); background-color: var(--bg-main);">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center bg-blue-600/15 text-blue-500">
+                        <i class="fas fa-sliders-h text-base"></i>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">איכות הורדה ברירת מחדל</label>
-                        <select id="defaultDownloadQualitySelect" class="w-full border rounded-xl py-3 px-4 outline-none transition" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
-                            <option value="1080">1080p (איכות מלאה)</option>
-                            <option value="1080_subs">1080p + כתוביות</option>
-                            <option value="720">720p (HD)</option>
-                            <option value="720_subs">720p + כתוביות</option>
-                            <option value="480">480p (חסכוני)</option>
-                            <option value="480_subs">480p + כתוביות</option>
-                            <option value="audio">שמע בלבד (MP3)</option>
-                        </select>
+                        <h2 class="text-lg font-bold leading-tight" style="color: var(--text-primary);">הגדרות מערכת</h2>
+                        <p class="text-[11px]" style="color: var(--text-muted);">התאמה אישית, מפתחות API, הורדות וגיבוי נתונים</p>
                     </div>
                 </div>
-                <div>
-                    <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">מספר חיבורים להורדה (IDM)</label>
-                    <select id="defaultDownloadConnectionsSelect" class="w-full border rounded-xl py-3 px-4 outline-none transition" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
-                            <option value="1">1 חיבור (רגיל)</option>
-                            <option value="2">2 חיבורים</option>
-                            <option value="4">4 חיבורים</option>
-                            <option value="8" selected>8 חיבורים (מומלץ IDM)</option>
-                            <option value="16">16 חיבורים (מהיר IDM)</option>
-                            <option value="24">24 חיבורים</option>
-                            <option value="32">32 חיבורים (מקסימום IDM)</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-[10px] font-bold mb-2 uppercase tracking-widest" style="color: var(--text-muted);">תיקייה לשמירת קבצי ההורדה (ברירת מחדל: הורדות\Video)</label>
-                    <div class="flex flex-col gap-2">
-                        <input type="text" id="defaultDownloadFolderInput" dir="ltr" placeholder="%USERPROFILE%\Downloads\Video" value="%USERPROFILE%\Downloads\Video" class="w-full text-left border rounded-xl py-2.5 px-3.5 text-xs outline-none transition font-mono" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);">
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="pickDownloadFolderNative()" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);" title="פתח חלון בחירת תיקייה במחשב">
-                                <i class="fas fa-folder-open text-amber-400"></i> בחר תיקייה במחשב...
-                            </button>
-                            <button type="button" onclick="resetDownloadFolderDefault()" class="py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1 hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-color);" title="החזר לתיקיית ברירת המחדל הקיימת">
-                                <i class="fas fa-undo"></i> ברירת מחדל
-                            </button>
+                <button type="button" onclick="toggleConfig()" class="w-9 h-9 rounded-full flex items-center justify-center transition hover:bg-white/10" style="color: var(--text-secondary);" title="סגור הגדרות">
+                    <i class="fas fa-times text-base"></i>
+                </button>
+            </div>
+
+            <!-- גוף דו-עמודי: קטגוריות מימין, תתי-קטגוריות והגדרות משמאל -->
+            <div class="win-settings-body">
+                <aside class="win-settings-nav custom-scrollbar" role="tablist">
+                    <button type="button" class="win-nav-item active" data-settings-tab="general" onclick="switchSettingsCategory('general')">
+                        <i class="fas fa-palette text-blue-500 w-4 text-center"></i>
+                        <span>כללי ומראה</span>
+                    </button>
+                    <button type="button" class="win-nav-item" data-settings-tab="api" onclick="switchSettingsCategory('api')">
+                        <i class="fas fa-key text-amber-500 w-4 text-center"></i>
+                        <span>מפתחות וחיבורים</span>
+                    </button>
+                    <button type="button" class="win-nav-item" data-settings-tab="downloads" onclick="switchSettingsCategory('downloads')">
+                        <i class="fas fa-download text-cyan-500 w-4 text-center"></i>
+                        <span>הורדות (yt-dlp)</span>
+                    </button>
+                    <button type="button" class="win-nav-item" data-settings-tab="backup" onclick="switchSettingsCategory('backup')">
+                        <i class="fas fa-database text-emerald-500 w-4 text-center"></i>
+                        <span>גיבוי ונתונים</span>
+                    </button>
+                </aside>
+
+                <div class="win-settings-pane custom-scrollbar text-right">
+                    <!-- קטגוריה 1: כללי ומראה -->
+                    <section data-settings-section="general">
+                        <h3 class="text-xl font-bold mb-4" style="color: var(--text-primary);">כללי ומראה</h3>
+
+                        <div class="win-subcat-title">תצוגה ועיצוב</div>
+                        <div class="win-card-row">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-circle-half-stroke text-blue-400 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">ערכת נושא</div>
+                                    <div class="text-xs" style="color: var(--text-muted);">בחר בין מצב כהה, בהיר או התאמה אוטומטית למערכת</div>
+                                </div>
+                            </div>
+                            <select id="themeSelect" class="w-48 border rounded-xl py-2 px-3 text-xs font-semibold outline-none transition" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                                <option value="system">ברירת מחדל של המערכת</option>
+                                <option value="dark">כהה</option>
+                                <option value="light">בהיר</option>
+                            </select>
                         </div>
-                    </div>
-                </div>
-                <div class="flex items-center justify-between p-3 rounded-xl border" style="background-color: var(--bg-input); border-color: var(--border-color);">
-                    <div>
-                        <div class="text-xs font-bold" style="color: var(--text-primary);">חלונית מעקב הורדה קופצת בצד שמאל</div>
-                        <div class="text-[11px]" style="color: var(--text-muted);">הצגת אחוזים, צפי סיום וסטטוס חי מתוכנת ההורדה</div>
-                    </div>
-                    <input type="checkbox" id="showDownloadPopupCheckbox" checked class="w-5 h-5 accent-blue-600 cursor-pointer">
-                </div>
-                <div class="flex items-center justify-between p-3 rounded-xl border" style="background-color: var(--bg-input); border-color: var(--border-color);">
-                    <div>
-                        <div class="text-xs font-bold" style="color: var(--text-primary);">הצג את חלון ה-CMD בזמן ההורדה</div>
-                        <div class="text-[11px]" style="color: var(--text-muted);">ברירת מחדל: מוסתר ברקע ללא שורת משימות • הפעל כדי לראות את חלון ה-CMD</div>
-                    </div>
-                    <input type="checkbox" id="showCmdWindowCheckbox" class="w-5 h-5 accent-blue-600 cursor-pointer">
-                </div>
 
-                
-                <div class="mt-4 border-t pt-4" style="border-color: var(--border-color);">
-                    <h3 class="text-sm font-bold mb-3" style="color: var(--text-secondary);">ייבוא וייצוא פלייליסטים</h3>
-                    <div class="flex gap-3 mb-4">
-                        <button type="button" onclick="exportPlaylistsOnly()" class="flex-1 py-2 rounded-lg text-xs font-bold border transition hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
-                            <i class="fas fa-file-export mb-1 block text-blue-400"></i> ייצוא פלייליסטים
-                        </button>
-                        <label class="flex-1 py-2 rounded-lg text-xs font-bold border cursor-pointer text-center transition hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
-                            <i class="fas fa-file-import mb-1 block text-emerald-400"></i> ייבוא פלייליסטים
-                            <input type="file" onchange="importPlaylistsOnly(this)" class="hidden" accept=".json">
-                        </label>
-                    </div>
-                    <h3 class="text-sm font-bold mb-3" style="color: var(--text-secondary);">ניהול נתונים (גיבוי ושחזור כללי)</h3>
-                    <div class="flex gap-3">
-                        <button onclick="exportData()" class="flex-1 py-2 rounded-lg text-xs font-bold border transition" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
-                            <i class="fas fa-download mb-1 block"></i> ייצוא הכל
-                        </button>
-                        <label class="flex-1 py-2 rounded-lg text-xs font-bold border cursor-pointer text-center transition" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
-                            <i class="fas fa-upload mb-1 block"></i> ייבוא הכל
-                            <input type="file" onchange="importData(this)" class="hidden" accept=".json">
-                        </label>
-                    </div>
-                </div>
+                        <div class="win-subcat-title">תוצאות חיפוש ותוכן</div>
+                        <div class="win-card-row">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-list-ol text-purple-400 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">מספר תוצאות לחיפוש</div>
+                                    <div class="text-xs" style="color: var(--text-muted);">כמות הסרטונים שתוצג בכל בקשת חיפוש (בין 1 ל-50)</div>
+                                </div>
+                            </div>
+                            <input type="number" id="maxResultsInput" min="1" max="50" value="12" class="w-24 text-center border rounded-xl py-2 px-3 text-sm font-bold outline-none transition" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                        </div>
+                    </section>
 
-                <div class="flex gap-3 pt-4">
-                    <button onclick="saveAndStart()" class="flex-1 py-4 rounded-xl font-bold transition shadow" style="background-color: var(--text-primary); color: var(--bg-main);">שמור והפעל</button>
-                    <button onclick="toggleConfig()" class="px-6 py-4 rounded-xl font-bold transition" style="background-color: var(--bg-surface); color: var(--text-primary);">ביטול</button>
+                    <!-- קטגוריה 2: מפתחות וחיבורים -->
+                    <section data-settings-section="api" class="hidden">
+                        <h3 class="text-xl font-bold mb-4" style="color: var(--text-primary);">מפתחות וחיבורים</h3>
+
+                        <div class="win-subcat-title">מצב עבודה</div>
+                        <div class="win-card-row" style="border-color: rgba(59, 130, 246, 0.45);">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-bolt text-blue-500 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">שימוש ללא מפתח API (יוטיוב ישיר במכשיר)</div>
+                                    <div class="text-xs" style="color: var(--text-muted);">חיפוש, ערוצים ופלייליסטים ישירות מהמכשיר ללא צורך ב-YouTube API Key</div>
+                                </div>
+                            </div>
+                            <label class="win-toggle">
+                                <input type="checkbox" id="noApiModeCheckbox" onchange="syncWinToggleLabels()">
+                                <span class="win-toggle-track"><span class="win-toggle-thumb"></span></span>
+                                <span class="win-toggle-state" data-toggle-label="noApiModeCheckbox">כבוי</span>
+                            </label>
+                        </div>
+
+                        <div class="win-subcat-title">מפתחות Google ו-AI</div>
+                        <div class="win-card-row-col">
+                            <div>
+                                <div class="text-xs font-bold mb-1" style="color: var(--text-primary);">YouTube Data API Key</div>
+                                <input type="text" id="apiKeyInput" dir="ltr" onfocus="if(this.value.includes('•')) this.value='';" onblur="if(this.value==='') this.value=maskApiKey(localStorage.getItem('yt_api_key'));" class="w-full text-left border rounded-xl py-2.5 px-3.5 text-xs outline-none transition font-mono" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold mb-1" style="color: var(--text-primary);">Gemini API Key (לחיפוש חכם ו-I.G Bot)</div>
+                                <input type="text" id="geminiApiKeyInput" dir="ltr" onfocus="if(this.value.includes('•')) this.value='';" onblur="if(this.value==='') this.value=maskApiKey(localStorage.getItem('yt_gemini_api_key'));" class="w-full text-left border rounded-xl py-2.5 px-3.5 text-xs outline-none transition font-mono" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold mb-1" style="color: var(--text-primary);">Google Client ID (להתחברות לחשבון)</div>
+                                <input type="text" id="clientIdInput" dir="ltr" class="w-full text-left border rounded-xl py-2.5 px-3.5 text-xs outline-none transition font-mono" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- קטגוריה 3: הורדות (yt-dlp) -->
+                    <section data-settings-section="downloads" class="hidden">
+                        <h3 class="text-xl font-bold mb-4" style="color: var(--text-primary);">הורדות (yt-dlp)</h3>
+
+                        <div class="win-subcat-title">איכות ומהירות הורדה</div>
+                        <div class="win-card-row">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-film text-cyan-400 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">איכות הורדה ברירת מחדל</div>
+                                    <div class="text-xs" style="color: var(--text-muted);">משמשת גם כאיכות הווידאו בעת בחירת "כתו'" בתפריט ההורדה</div>
+                                </div>
+                            </div>
+                            <select id="defaultDownloadQualitySelect" class="w-48 border rounded-xl py-2 px-3 text-xs font-semibold outline-none transition" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                                <option value="2160">2160p (4K)</option>
+                                <option value="1440">1440p (2K)</option>
+                                <option value="1080">1080p (איכות מלאה)</option>
+                                <option value="720">720p (HD)</option>
+                                <option value="480">480p (חסכוני)</option>
+                                <option value="audio">שמע בלבד (MP3)</option>
+                            </select>
+                        </div>
+
+                        <div class="win-card-row">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-gauge-high text-blue-400 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">מספר חיבורים להורדה (IDM)</div>
+                                    <div class="text-xs" style="color: var(--text-muted);">כמות חיבורים מקבילים להאצת ההורדה</div>
+                                </div>
+                            </div>
+                            <select id="defaultDownloadConnectionsSelect" class="w-48 border rounded-xl py-2 px-3 text-xs font-semibold outline-none transition" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                                <option value="1">1 חיבור (רגיל)</option>
+                                <option value="2">2 חיבורים</option>
+                                <option value="4">4 חיבורים</option>
+                                <option value="8" selected>8 חיבורים (מומלץ IDM)</option>
+                                <option value="16">16 חיבורים (מהיר IDM)</option>
+                                <option value="24">24 חיבורים</option>
+                                <option value="32">32 חיבורים (מקסימום IDM)</option>
+                            </select>
+                        </div>
+
+                        <div class="win-subcat-title">מיקום שמירת הקבצים</div>
+                        <div class="win-card-row-col">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div class="text-xs font-bold" style="color: var(--text-primary);">תיקייה לשמירת קבצי ההורדה</div>
+                                <span class="text-[11px]" style="color: var(--text-muted);">ברירת מחדל: הורדות\Video</span>
+                            </div>
+                            <input type="text" id="defaultDownloadFolderInput" dir="ltr" placeholder="%USERPROFILE%\Downloads\Video" value="%USERPROFILE%\Downloads\Video" class="w-full text-left border rounded-xl py-2.5 px-3.5 text-xs outline-none transition font-mono" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="pickDownloadFolderNative()" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);" title="פתח חלון בחירת תיקייה במחשב">
+                                    <i class="fas fa-folder-open text-amber-400"></i> בחר תיקייה במחשב...
+                                </button>
+                                <button type="button" onclick="resetDownloadFolderDefault()" class="py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1 hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-color);" title="החזר לתיקיית ברירת המחדל הקיימת">
+                                    <i class="fas fa-undo"></i> ברירת מחדל
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="win-subcat-title">ממשק ותצוגת הורדה</div>
+                        <div class="win-card-row">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-window-restore text-cyan-400 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">חלונית מעקב הורדה קופצת בצד שמאל</div>
+                                    <div class="text-xs" style="color: var(--text-muted);">הצגת אחוזים, צפי סיום וסטטוס חי מתוכנת ההורדה</div>
+                                </div>
+                            </div>
+                            <label class="win-toggle">
+                                <input type="checkbox" id="showDownloadPopupCheckbox" checked onchange="syncWinToggleLabels()">
+                                <span class="win-toggle-track"><span class="win-toggle-thumb"></span></span>
+                                <span class="win-toggle-state" data-toggle-label="showDownloadPopupCheckbox">פעיל</span>
+                            </label>
+                        </div>
+
+                        <div class="win-card-row">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-terminal text-emerald-400 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">הצג את חלון ה-CMD בזמן ההורדה</div>
+                                    <div class="text-xs" style="color: var(--text-muted);">כבוי: מוסתר ברקע ללא שורת משימות • פעיל: הצגת חלון CMD גלוי</div>
+                                </div>
+                            </div>
+                            <label class="win-toggle">
+                                <input type="checkbox" id="showCmdWindowCheckbox" onchange="syncWinToggleLabels()">
+                                <span class="win-toggle-track"><span class="win-toggle-thumb"></span></span>
+                                <span class="win-toggle-state" data-toggle-label="showCmdWindowCheckbox">כבוי</span>
+                            </label>
+                        </div>
+                    </section>
+
+                    <!-- קטגוריה 4: גיבוי ונתונים -->
+                    <section data-settings-section="backup" class="hidden">
+                        <h3 class="text-xl font-bold mb-4" style="color: var(--text-primary);">גיבוי ונתונים</h3>
+
+                        <div class="win-subcat-title">רשימות השמעה אישיות</div>
+                        <div class="win-card-row-col">
+                            <div class="text-xs" style="color: var(--text-muted);">שמור או שחזר את רשימות ההשמעה המקומיות שלך בלבד כקובץ JSON</div>
+                            <div class="flex gap-3">
+                                <button type="button" onclick="exportPlaylistsOnly()" class="flex-1 py-2.5 rounded-xl text-xs font-bold border transition hover:border-blue-500 flex items-center justify-center gap-2" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
+                                    <i class="fas fa-file-export text-blue-400"></i> ייצוא פלייליסטים
+                                </button>
+                                <label class="flex-1 py-2.5 rounded-xl text-xs font-bold border cursor-pointer text-center transition hover:border-blue-500 flex items-center justify-center gap-2" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
+                                    <i class="fas fa-file-import text-emerald-400"></i> ייבוא פלייליסטים
+                                    <input type="file" onchange="importPlaylistsOnly(this)" class="hidden" accept=".json">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="win-subcat-title">גיבוי ושחזור מלא של האפליקציה</div>
+                        <div class="win-card-row-col">
+                            <div class="text-xs" style="color: var(--text-muted);">כולל היסטוריה, מועדפים, המשך צפייה, מעקבים, הורדות והגדרות</div>
+                            <div class="flex gap-3">
+                                <button type="button" onclick="exportData()" class="flex-1 py-2.5 rounded-xl text-xs font-bold border transition hover:border-blue-500 flex items-center justify-center gap-2" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
+                                    <i class="fas fa-download text-cyan-400"></i> ייצוא הכל
+                                </button>
+                                <label class="flex-1 py-2.5 rounded-xl text-xs font-bold border cursor-pointer text-center transition hover:border-blue-500 flex items-center justify-center gap-2" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-light);">
+                                    <i class="fas fa-upload text-amber-400"></i> ייבוא הכל
+                                    <input type="file" onchange="importData(this)" class="hidden" accept=".json">
+                                </label>
+                            </div>
+                        </div>
+                    </section>
                 </div>
+            </div>
+
+            <!-- סרגל שמירה תחתון קבוע -->
+            <div class="px-6 py-3.5 flex items-center justify-end gap-3 border-t flex-shrink-0" style="border-color: var(--border-color); background-color: var(--bg-main);">
+                <button type="button" onclick="toggleConfig()" class="px-6 py-2.5 rounded-xl text-sm font-bold transition" style="background-color: var(--bg-surface); color: var(--text-primary);">ביטול</button>
+                <button type="button" onclick="saveAndStart()" class="px-8 py-2.5 rounded-xl text-sm font-bold transition shadow bg-blue-600 hover:bg-blue-700 text-white">שמור והפעל</button>
             </div>
         </div>
     </div>
@@ -2216,12 +2518,14 @@
         function runBackgroundPlaybackTick() {
             if (!ytPlayer || !appState.currentVideoId) return;
             if (appState.isOpeningPip || (pipWindowRef && !pipWindowRef.closed) || (popupWindowRef && !popupWindowRef.closed)) {
-                try {
-                    if (typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
-                        if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
-                        ytPlayer.pauseVideo();
-                    }
-                } catch (e) {}
+                if (!appState.pipUsingFallbackAudio) {
+                    try {
+                        if (typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
+                            if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+                            ytPlayer.pauseVideo();
+                        }
+                    } catch (e) {}
+                }
                 return;
             }
             try {
@@ -2564,9 +2868,9 @@
         }, true);
 
         function onPlayerStateChange(event) {
-            // בזמן ש-PiP פתוח או נפתח: השתק ועצור מיד את הנגן הראשי בלבד (אפס השמעה כפולה!)
+            // בזמן ש-PiP פתוח או נפתח: אם ה-PiP מנגן קול בעצמו, השתק ועצור מיד את הנגן הראשי (אפס השמעה כפולה!)
             if (appState.isOpeningPip || (pipWindowRef && !pipWindowRef.closed) || (popupWindowRef && !popupWindowRef.closed)) {
-                if (event.data === 1 && ytPlayer) {
+                if (!appState.pipUsingFallbackAudio && event.data === 1 && ytPlayer) {
                     try {
                         if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
                         if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
@@ -2784,11 +3088,14 @@
             return null;
         }
 
-        function syncBrowserUrlWithState(state) {
+        function syncBrowserUrlWithState(state, shouldPush = false) {
             try {
                 const targetHash = stateToShareableHash(state);
-                if (window.location.hash !== targetHash) {
-                    window.history.replaceState({ navIndex, state }, '', targetHash);
+                const payload = { navIndex, state };
+                if (shouldPush) {
+                    window.history.pushState(payload, '', targetHash);
+                } else {
+                    window.history.replaceState(payload, '', targetHash);
                 }
             } catch (e) {}
         }
@@ -2798,12 +3105,14 @@
             if (navIndex < navHistory.length - 1) navHistory = navHistory.slice(0, navIndex + 1);
             const currentState = navHistory[navIndex];
             if (currentState && JSON.stringify(currentState) === JSON.stringify(state)) {
-                syncBrowserUrlWithState(state);
+                syncBrowserUrlWithState(state, false);
                 return;
             }
+            const isFirstEntry = (navIndex === -1);
             navHistory.push(state);
             navIndex++;
-            syncBrowserUrlWithState(state);
+            // שימוש ב-pushState מאפשר לחיצי האחורה/קדימה של הדפדפן (וגם כפתורי העכבר) לעבוד ישירות בתוך האפליקציה!
+            syncBrowserUrlWithState(state, !isFirstEntry);
             updateNavUI();
         }
 
@@ -2813,7 +3122,7 @@
                 navIndex = newIndex;
                 const state = navHistory[navIndex];
                 isInternalNav = true;
-                syncBrowserUrlWithState(state);
+                syncBrowserUrlWithState(state, false);
                 try {
                     await restoreState(state);
                 } finally {
@@ -2822,6 +3131,20 @@
                 }
             }
         }
+
+        window.addEventListener('popstate', (event) => {
+            if (isInternalNav) return;
+            let targetState = event.state && event.state.state ? event.state.state : parseStateFromUrlHash();
+            if (!targetState) targetState = { type: 'home' };
+            if (event.state && typeof event.state.navIndex === 'number' && event.state.navIndex >= 0 && event.state.navIndex < navHistory.length) {
+                navIndex = event.state.navIndex;
+            }
+            isInternalNav = true;
+            Promise.resolve(restoreState(targetState)).finally(() => {
+                isInternalNav = false;
+                updateNavUI();
+            });
+        });
 
         function updateNavUI() {
             const backBtn = document.getElementById('navBackBtn');
@@ -4205,20 +4528,27 @@
         }
 
         function getDefaultDownloadQuality() {
-            const allowed = ['1080', '1080_subs', '720', '720_subs', '480', '480_subs', 'audio'];
-            const saved = appState.defaultDownloadQuality || localStorage.getItem('yt_default_dl_quality') || '1080';
-            if (saved === 'subs_he') return '1080_subs';
+            const allowed = ['2160', '1440', '1080', '720', '480', 'audio'];
+            let saved = appState.defaultDownloadQuality || localStorage.getItem('yt_default_dl_quality') || '1080';
+            if (saved.endsWith('_subs')) saved = saved.replace('_subs', '');
+            if (saved === 'subs_he') saved = '1080';
             return allowed.includes(saved) ? saved : '1080';
         }
 
         function resolveDownloadQualitySelection(selectedValue) {
             const defQ = getDefaultDownloadQuality();
             const raw = selectedValue || defQ;
+            if (raw === '2160_subs') return { quality: '2160', withHebrewSubs: true };
+            if (raw === '1440_subs') return { quality: '1440', withHebrewSubs: true };
             if (raw === '1080_subs') return { quality: '1080', withHebrewSubs: true };
             if (raw === '720_subs') return { quality: '720', withHebrewSubs: true };
             if (raw === '480_subs') return { quality: '480', withHebrewSubs: true };
-            if (raw === 'subs_he') return { quality: '1080', withHebrewSubs: true };
-            if (['1080', '720', '480', 'audio'].includes(raw)) {
+            if (raw === 'subs_he') {
+                // הורדה עם כתוביות מתפריט רגיל תמיד משתמשת באיכות ברירת המחדל מההגדרות!
+                const baseVideoQuality = (defQ && defQ !== 'audio') ? defQ : '1080';
+                return { quality: baseVideoQuality, withHebrewSubs: true };
+            }
+            if (['2160', '1440', '1080', '720', '480', 'audio'].includes(raw)) {
                 return { quality: raw, withHebrewSubs: false };
             }
             return { quality: '1080', withHebrewSubs: false };
@@ -6242,6 +6572,7 @@
                     try { pipWin.focus(); doc.body.focus({ preventScroll: true }); } catch (e) {}
 
                     let pipTrackedTime = initialTimeSec;
+                    let pipExpectedStartSec = initialTimeSec;
                     let pipTotalDuration = appState.lastKnownDurationSec || parseDurationToSeconds(appState.currentVideoDetails?.duration || '') || 0;
                     let pipVolume = Number.isFinite(initialVolume) ? Math.min(100, Math.max(0, initialVolume)) : 100;
                     let pipIsMuted = false;
@@ -6251,9 +6582,12 @@
                     let hasRestored = false;
                     let pipAdvancingLock = false;
                     let pipPlayEnforcerInterval = null;
+                    let pipUnfreezeTimeout = null;
                     let pipOsdTimer = null;
+                    let lastSeekSyncMs = 0;
                     let pipIframeEl = doc.getElementById('pipIframe');
                     const pipPlayedHistory = [];
+                    appState.pipUsingFallbackAudio = false;
 
                     const pipMount = doc.getElementById('pipMount');
                     const pipOsdEl = doc.getElementById('pipOsd');
@@ -6268,6 +6602,54 @@
                         }, 900);
                     };
 
+                    const stopFallbackMainAudio = () => {
+                        appState.pipUsingFallbackAudio = false;
+                        if (ytPlayer) {
+                            try {
+                                if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+                                if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                            } catch (e) {}
+                        }
+                    };
+
+                    const syncFallbackMainAudio = (shouldPlay, targetTimeSec = null, pipRate = null) => {
+                        if (!appState.pipUsingFallbackAudio || !ytPlayer || !ytPlayerReady) return;
+                        try {
+                            const mainVidData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
+                            const mainPlayingId = mainVidData && mainVidData.video_id ? String(mainVidData.video_id) : '';
+                            const mainOnAd = Boolean(mainPlayingId && mainPlayingId !== videoId);
+                            const pipOnPreRollAd = Boolean(pipExpectedStartSec > 8 && targetTimeSec !== null && targetTimeSec < (pipExpectedStartSec - 4));
+
+                            if (!shouldPlay || mainOnAd || pipOnPreRollAd) {
+                                const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                                if (mst === 1) ytPlayer.pauseVideo();
+                                return;
+                            }
+                            if (pipExpectedStartSec > 0 && targetTimeSec !== null && targetTimeSec >= pipExpectedStartSec - 2) {
+                                pipExpectedStartSec = 0;
+                            }
+                            if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                            if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                            if (pipRate && typeof ytPlayer.setPlaybackRate === 'function' && typeof ytPlayer.getPlaybackRate === 'function') {
+                                if (ytPlayer.getPlaybackRate() !== pipRate) ytPlayer.setPlaybackRate(pipRate);
+                            }
+                            if (targetTimeSec !== null && typeof ytPlayer.getCurrentTime === 'function' && typeof ytPlayer.seekTo === 'function') {
+                                const mainCur = ytPlayer.getCurrentTime() || 0;
+                                const drift = Math.abs(mainCur - targetTimeSec);
+                                const nowMs = Date.now();
+                                if (drift > 0.25 && (nowMs - lastSeekSyncMs > 900 || drift > 1.5)) {
+                                    lastSeekSyncMs = nowMs;
+                                    ytPlayer.seekTo(targetTimeSec, true);
+                                }
+                            }
+                            const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                            if (mst !== 1) {
+                                ytPlayer.playVideo();
+                                sendDirectPlayToMainIframe();
+                            }
+                        } catch (e) {}
+                    };
+
                     const sendPipCommand = (func, args = []) => {
                         if (!pipIframeEl || !pipIframeEl.contentWindow) return;
                         try {
@@ -6279,9 +6661,14 @@
                     };
 
                     const sendPipPlayCommand = () => {
-                        sendPipCommand('unMute', []);
-                        sendPipCommand('setVolume', [pipVolume]);
-                        sendPipCommand('playVideo', []);
+                        if (appState.pipUsingFallbackAudio) {
+                            sendPipCommand('mute', []);
+                            sendPipCommand('playVideo', []);
+                        } else {
+                            sendPipCommand('unMute', []);
+                            sendPipCommand('setVolume', [pipVolume]);
+                            sendPipCommand('playVideo', []);
+                        }
                     };
 
                     const startPipPlayEnforcer = () => {
@@ -6289,16 +6676,30 @@
                             clearInterval(pipPlayEnforcerInterval);
                             pipPlayEnforcerInterval = null;
                         }
+                        if (pipUnfreezeTimeout) {
+                            clearTimeout(pipUnfreezeTimeout);
+                            pipUnfreezeTimeout = null;
+                        }
                         let attempts = 0;
                         pipPlayEnforcerInterval = setInterval(() => {
                             attempts++;
-                            if (pipWin.closed || pipConfirmedPlayingOnce || attempts > 40) {
+                            if (pipWin.closed || pipConfirmedPlayingOnce || attempts > 35) {
                                 clearInterval(pipPlayEnforcerInterval);
                                 pipPlayEnforcerInterval = null;
                                 return;
                             }
                             sendPipPlayCommand();
                         }, 150);
+
+                        // מנגנון שחרור קיפאון אוטומטי: אם כרום חסם ניגון אוטומטי עם קול ב-PiP והסרטון עדיין קפוא אחרי 1.2 שניות,
+                        // משחררים את הווידאו לניגון מיידי ומסנכרנים שמע בווליום 100 מהנגן הראשי (ועוצרים אותו מיד אם מבטלים השתק ב-PiP!)
+                        pipUnfreezeTimeout = setTimeout(() => {
+                            if (pipWin.closed || pipConfirmedPlayingOnce) return;
+                            appState.pipUsingFallbackAudio = true;
+                            pipIsMuted = true;
+                            sendPipCommand('mute', []);
+                            sendPipCommand('playVideo', []);
+                        }, 1200);
                     };
 
                     const loadVideoInPipIframe = (targetVidId, startSec, skipReloadIfInitial = false) => {
@@ -6354,6 +6755,13 @@
                             document.getElementById('modalTitle').innerText = targetV.title;
                             document.getElementById('fullTitle').innerText = targetV.title;
                         } catch (e) {}
+                        pipExpectedStartSec = 0;
+                        if (appState.pipUsingFallbackAudio && ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === 'function') {
+                            try {
+                                ytPlayer.loadVideoById({ videoId: targetV.id, startSeconds: 0 });
+                                ytPlayer.pauseVideo();
+                            } catch (e) {}
+                        }
                         loadVideoInPipIframe(targetV.id, 0);
                     };
 
@@ -6405,11 +6813,18 @@
                             e.stopPropagation();
                             const delta = key === 'ArrowUp' ? 5 : -5;
                             pipVolume = Math.min(100, Math.max(0, Math.round(pipVolume + delta)));
-                            if (pipVolume > 0) {
-                                pipIsMuted = false;
-                                sendPipCommand('unMute', []);
+                            if (appState.pipUsingFallbackAudio && ytPlayer) {
+                                try {
+                                    if (pipVolume > 0 && typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                                } catch (err) {}
+                            } else {
+                                if (pipVolume > 0) {
+                                    pipIsMuted = false;
+                                    sendPipCommand('unMute', []);
+                                }
+                                sendPipCommand('setVolume', [pipVolume]);
                             }
-                            sendPipCommand('setVolume', [pipVolume]);
                             showPipOsd(pipVolume === 0 ? '🔇 0%' : `🔊 ${pipVolume}%`);
                             return;
                         }
@@ -6471,6 +6886,10 @@
                             const data = JSON.parse(ev.data);
                             if (!data) return;
 
+                            if (data.info && data.info.muted === false && appState.pipUsingFallbackAudio) {
+                                stopFallbackMainAudio();
+                            }
+
                             if (data.event === 'onReady' || data.event === 'initialDelivery') {
                                 if (!pipConfirmedPlayingOnce) sendPipPlayCommand();
                             } else if (data.event === 'onStateChange') {
@@ -6479,25 +6898,33 @@
                                 } else if (data.info === 1) {
                                     pipIsPlaying = true;
                                     pipConfirmedPlayingOnce = true;
+                                    if (pipUnfreezeTimeout) { clearTimeout(pipUnfreezeTimeout); pipUnfreezeTimeout = null; }
                                     if (pipPlayEnforcerInterval) {
                                         clearInterval(pipPlayEnforcerInterval);
                                         pipPlayEnforcerInterval = null;
                                     }
+                                    if (appState.pipUsingFallbackAudio) syncFallbackMainAudio(true, pipTrackedTime);
+                                } else if (data.info === 3) {
+                                    if (appState.pipUsingFallbackAudio) syncFallbackMainAudio(false);
                                 } else if (data.info === 5 || data.info === -1) {
                                     if (!pipConfirmedPlayingOnce) sendPipPlayCommand();
                                 } else if (data.info === 2) {
                                     if (pipConfirmedPlayingOnce) {
                                         pipIsPlaying = false;
+                                        if (appState.pipUsingFallbackAudio) syncFallbackMainAudio(false);
                                     } else {
                                         sendPipPlayCommand();
                                     }
                                 }
                             } else if (data.event === 'infoDelivery' && data.info) {
-                                if (typeof data.info.volume === 'number' && !isNaN(data.info.volume)) {
+                                if (typeof data.info.volume === 'number' && !isNaN(data.info.volume) && !appState.pipUsingFallbackAudio) {
                                     pipVolume = Math.min(100, Math.max(0, Math.round(data.info.volume)));
                                 }
                                 if (typeof data.info.muted === 'boolean') {
                                     pipIsMuted = data.info.muted;
+                                    if (data.info.muted === false && appState.pipUsingFallbackAudio) {
+                                        stopFallbackMainAudio();
+                                    }
                                 }
                                 if (typeof data.info.duration === 'number' && data.info.duration > 0) {
                                     pipTotalDuration = data.info.duration;
@@ -6507,6 +6934,9 @@
                                     pipTrackedTime = data.info.currentTime;
                                     lastInfoDeliveryMs = Date.now();
                                     savePlaybackTimeToResume(videoId, pipTrackedTime);
+                                    if (pipIsPlaying && appState.pipUsingFallbackAudio) {
+                                        syncFallbackMainAudio(true, pipTrackedTime, data.info.playbackRate || null);
+                                    }
                                 }
                                 if (typeof data.info.playerState === 'number') {
                                     if (data.info.playerState === 0) {
@@ -6516,14 +6946,21 @@
                                     if (data.info.playerState === 1) {
                                         pipIsPlaying = true;
                                         pipConfirmedPlayingOnce = true;
+                                        if (pipUnfreezeTimeout) { clearTimeout(pipUnfreezeTimeout); pipUnfreezeTimeout = null; }
                                         if (pipPlayEnforcerInterval) {
                                             clearInterval(pipPlayEnforcerInterval);
                                             pipPlayEnforcerInterval = null;
                                         }
+                                        if (appState.pipUsingFallbackAudio) {
+                                            syncFallbackMainAudio(true, pipTrackedTime, data.info.playbackRate || null);
+                                        }
+                                    } else if (data.info.playerState === 3) {
+                                        if (appState.pipUsingFallbackAudio) syncFallbackMainAudio(false);
                                     } else if (!pipConfirmedPlayingOnce && (data.info.playerState === 5 || data.info.playerState === -1 || data.info.playerState === 2)) {
                                         sendPipPlayCommand();
                                     } else if (data.info.playerState === 2 && pipConfirmedPlayingOnce) {
                                         pipIsPlaying = false;
+                                        if (appState.pipUsingFallbackAudio) syncFallbackMainAudio(false);
                                     }
                                 }
                             }
@@ -6541,7 +6978,7 @@
                             activeExternalTimer = null;
                             return;
                         }
-                        if (ytPlayer) {
+                        if (!appState.pipUsingFallbackAudio && ytPlayer) {
                             try {
                                 if (typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
                                     if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
@@ -6562,7 +6999,12 @@
                         if (hasRestored) return;
                         hasRestored = true;
                         appState.isOpeningPip = false;
+                        appState.pipUsingFallbackAudio = false;
                         activeExternalRestoreFn = null;
+                        if (pipUnfreezeTimeout) {
+                            clearTimeout(pipUnfreezeTimeout);
+                            pipUnfreezeTimeout = null;
+                        }
                         if (pipPlayEnforcerInterval) {
                             clearInterval(pipPlayEnforcerInterval);
                             pipPlayEnforcerInterval = null;
@@ -6968,9 +7410,33 @@
             }
         }
 
+        function switchSettingsCategory(catName) {
+            document.querySelectorAll('#configModal [data-settings-tab]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-settings-tab') === catName);
+            });
+            document.querySelectorAll('#configModal [data-settings-section]').forEach(sec => {
+                sec.classList.toggle('hidden', sec.getAttribute('data-settings-section') !== catName);
+            });
+        }
+
+        function syncWinToggleLabels() {
+            document.querySelectorAll('#configModal [data-toggle-label]').forEach(lbl => {
+                const targetId = lbl.getAttribute('data-toggle-label');
+                const cb = document.getElementById(targetId);
+                if (cb) {
+                    lbl.textContent = cb.checked ? 'פעיל' : 'כבוי';
+                    lbl.style.color = cb.checked ? '#3b82f6' : 'var(--text-secondary)';
+                }
+            });
+        }
+
         function toggleConfig() {
             const modal = document.getElementById('configModal');
-            modal.style.display = (modal.style.display === 'flex') ? 'none' : 'flex';
+            const opening = (modal.style.display !== 'flex');
+            modal.style.display = opening ? 'flex' : 'none';
+            if (opening) {
+                syncWinToggleLabels();
+            }
         }
 
         function maskApiKey(key) {
@@ -8445,6 +8911,8 @@
                 if (appState.currentVideoId && !appState.isYouTubeMode) minimizePlayer();
                 
                 appState.channelViewMode = viewMode;
+                appState.channelUseSearchFallback = false;
+                appState.channelTopicNameFallback = false;
 
                 if (!isHistoryNav && channelId) {
                     pushHistory({ type: 'channel', channelId: channelId, viewMode: viewMode });
@@ -8459,7 +8927,8 @@
 
                 if (channelId) {
                     try {
-                        if (!appState.currentVideoId) document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50 animate-pulse" style="color: var(--text-secondary);">טוען ערוץ...</div>`;
+                        document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50 animate-pulse" style="color: var(--text-secondary);">טוען ערוץ...</div>`;
+                        document.getElementById('sectionTitle').classList.remove('hidden');
                         document.getElementById('sectionTitle').innerText = "טוען...";
                         document.getElementById('exportUrlsBtn').classList.remove('hidden'); 
                         document.getElementById('internalSearch').classList.add('hidden');
@@ -8467,14 +8936,18 @@
                         const res = await fetch(`https://www.googleapis.com/youtube/v3/channels?part=contentDetails,snippet,statistics,brandingSettings&id=${channelId}&key=${appState.apiKey}`);
                         const data = await res.json();
                         
-                        if (!data.items || !data.items.length) return;
+                        if (!data.items || !data.items.length) {
+                            document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצא מידע עבור ערוץ זה.</div>`;
+                            return;
+                        }
                         
                         const channel = data.items[0];
                         renderChannelHeader(channel, viewMode);
                         
-                        appState.query = channel.contentDetails.relatedPlaylists.uploads; 
+                        appState.query = channel.contentDetails?.relatedPlaylists?.uploads || ""; 
                         appState.searchContext = 'channel';
-                        appState.activeChannelId = channelId; 
+                        appState.activeChannelId = channelId;
+                        appState.activeChannelTitle = channel.snippet?.title || '';
                         appState.pageToken = "";
                         
                         if (viewMode === 'recent') document.getElementById('sectionTitle').innerText = `סרטונים מהחודש האחרון: ${channel.snippet.title}`;
@@ -8485,8 +8958,68 @@
                 }
             }
 
+            const fetchChannelVideosBySearchFallback = async (onlyRecent = false) => {
+                const oneMonthAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+                let searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&channelId=${encodeURIComponent(appState.activeChannelId)}&order=date&maxResults=50&key=${appState.apiKey}`;
+                if (onlyRecent) searchUrl += `&publishedAfter=${encodeURIComponent(oneMonthAgoIso)}`;
+                if (appState.pageToken && appState.channelUseSearchFallback && !appState.channelTopicNameFallback) searchUrl += `&pageToken=${appState.pageToken}`;
+
+                let sRes = await fetch(searchUrl);
+                let sData = await sRes.json();
+                let sItems = Array.isArray(sData.items) ? sData.items : [];
+
+                // אם גם חיפוש לפי channelId חזר ריק (נפוץ בערוצי Topic אוטומטיים של זמרים!), בצע חיפוש ישיר לפי שם האמן + "Provided to YouTube" / שם האמן
+                if (sItems.length === 0 && !loadMore && appState.activeChannelTitle) {
+                    const cleanArtist = appState.activeChannelTitle.replace(/\s*[-–—]\s*Topic$/i, '').trim();
+                    if (cleanArtist) {
+                        appState.channelTopicNameFallback = true;
+                        let topicUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=${encodeURIComponent(cleanArtist)}&order=relevance&maxResults=50&key=${appState.apiKey}`;
+                        if (onlyRecent) topicUrl += `&publishedAfter=${encodeURIComponent(oneMonthAgoIso)}`;
+                        sRes = await fetch(topicUrl);
+                        sData = await sRes.json();
+                        sItems = Array.isArray(sData.items) ? sData.items : [];
+                    }
+                } else if (appState.channelTopicNameFallback && loadMore && appState.activeChannelTitle) {
+                    const cleanArtist = appState.activeChannelTitle.replace(/\s*[-–—]\s*Topic$/i, '').trim();
+                    let topicUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=${encodeURIComponent(cleanArtist)}&order=relevance&maxResults=50&key=${appState.apiKey}`;
+                    if (onlyRecent) topicUrl += `&publishedAfter=${encodeURIComponent(oneMonthAgoIso)}`;
+                    if (appState.pageToken) topicUrl += `&pageToken=${appState.pageToken}`;
+                    sRes = await fetch(topicUrl);
+                    sData = await sRes.json();
+                    sItems = Array.isArray(sData.items) ? sData.items : [];
+                }
+
+                appState.channelUseSearchFallback = true;
+                appState.pageToken = sData.nextPageToken || "";
+                document.getElementById('pagination').classList.toggle('hidden', !appState.pageToken);
+
+                const ids = sItems.map(it => it.id?.videoId).filter(Boolean);
+                if (ids.length > 0) {
+                    const statsRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids.join(',')}&key=${appState.apiKey}`);
+                    const statsData = await statsRes.json();
+                    const formatted = (statsData.items || []).map(item => ({
+                        id: { kind: 'youtube#video', videoId: item.id },
+                        snippet: item.snippet,
+                        statistics: item.statistics,
+                        contentDetails: item.contentDetails
+                    }));
+                    renderResults(formatted, !loadMore);
+                    return formatted.length;
+                }
+                return 0;
+            };
+
             try {
                 if (appState.channelViewMode === 'recent') {
+                    if (appState.channelUseSearchFallback || !appState.query) {
+                        const cnt = await fetchChannelVideosBySearchFallback(true);
+                        if (!loadMore && cnt === 0) {
+                            document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצאו סרטונים מהחודש האחרון בערוץ זה.</div>`;
+                            appState.currentRenderedItems = [];
+                        }
+                        return;
+                    }
+
                     const oneMonthAgo = new Date();
                     oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
 
@@ -8495,6 +9028,16 @@
 
                     const res = await fetch(url);
                     const data = await res.json();
+
+                    // ערוצי Topic מחזירים לעיתים 404 או רשימה ריקה ב-uploads playlist -> מעבר אוטומטי לחיפוש ערוץ
+                    if (!res.ok || data.error || !Array.isArray(data.items) || (data.items.length === 0 && !loadMore)) {
+                        const cnt = await fetchChannelVideosBySearchFallback(true);
+                        if (!loadMore && cnt === 0) {
+                            document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצאו סרטונים מהחודש האחרון בערוץ זה.</div>`;
+                            appState.currentRenderedItems = [];
+                        }
+                        return;
+                    }
                     
                     const recentItems = (data.items || []).filter(item => new Date(item.snippet.publishedAt) >= oneMonthAgo);
                     const hasOlderItems = (data.items || []).some(item => new Date(item.snippet.publishedAt) < oneMonthAgo);
@@ -8505,7 +9048,7 @@
                     if (videoIds) {
                         const statsRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${appState.apiKey}`);
                         const statsData = await statsRes.json();
-                        const formatted = statsData.items.map(item => ({ id: { kind: 'youtube#video', videoId: item.id }, snippet: item.snippet, statistics: item.statistics, contentDetails: item.contentDetails }));
+                        const formatted = (statsData.items || []).map(item => ({ id: { kind: 'youtube#video', videoId: item.id }, snippet: item.snippet, statistics: item.statistics, contentDetails: item.contentDetails }));
                         
                         if (!loadMore && formatted.length === 0) {
                             document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצאו סרטונים מהחודש האחרון בערוץ זה.</div>`;
@@ -8519,21 +9062,29 @@
                     }
 
                 } else if (appState.channelViewMode === 'playlists') {
-                    let url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=${appState.maxResults}&channelId=${appState.activeChannelId}&key=${appState.apiKey}`;
+                    let url = `https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&maxResults=${Math.min(50, Math.max(appState.maxResults, 25))}&channelId=${appState.activeChannelId}&key=${appState.apiKey}`;
                     if (appState.pageToken) url += `&pageToken=${appState.pageToken}`;
 
-                    const res = await fetch(url);
-                    const data = await res.json();
+                    let res = await fetch(url);
+                    let data = await res.json();
+                    let plItems = Array.isArray(data.items) ? data.items : [];
+
+                    if (plItems.length === 0 && !loadMore) {
+                        let sUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=${appState.maxResults}&channelId=${appState.activeChannelId}&key=${appState.apiKey}`;
+                        res = await fetch(sUrl);
+                        data = await res.json();
+                        plItems = Array.isArray(data.items) ? data.items : [];
+                    }
 
                     appState.pageToken = data.nextPageToken || "";
                     document.getElementById('pagination').classList.toggle('hidden', !appState.pageToken);
 
-                    if (data.items && data.items.length > 0) {
-                        const formatted = data.items.map(item => ({
-                            id: { kind: 'youtube#playlist', playlistId: item.id.playlistId },
+                    if (plItems.length > 0) {
+                        const formatted = plItems.map(item => ({
+                            id: { kind: 'youtube#playlist', playlistId: typeof item.id === 'string' ? item.id : item.id?.playlistId },
                             snippet: item.snippet,
-                            contentDetails: {} 
-                        }));
+                            contentDetails: item.contentDetails || {} 
+                        })).filter(i => i.id.playlistId);
                         renderResults(formatted, !loadMore);
                     } else if (!loadMore) {
                         document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצאו פלייליסטים בערוץ זה.</div>`;
@@ -8541,24 +9092,62 @@
                     }
 
                 } else {
+                    if (appState.channelUseSearchFallback || !appState.query) {
+                        const cnt = await fetchChannelVideosBySearchFallback(false);
+                        if (!loadMore && cnt === 0) {
+                            document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצאו סרטונים בערוץ זה.</div>`;
+                            appState.currentRenderedItems = [];
+                        }
+                        return;
+                    }
+
                     let url = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${appState.query}&key=${appState.apiKey}`;
                     if (appState.pageToken) url += `&pageToken=${appState.pageToken}`;
 
                     const res = await fetch(url);
                     const data = await res.json();
 
+                    // ערוצי Topic מחזירים 404 (playlistNotFound) או 0 פריטים -> מעבר אוטומטי לחיפוש ערוץ/אמן!
+                    if (!res.ok || data.error || !Array.isArray(data.items) || (data.items.length === 0 && !loadMore)) {
+                        const cnt = await fetchChannelVideosBySearchFallback(false);
+                        if (!loadMore && cnt === 0) {
+                            document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצאו סרטונים בערוץ זה.</div>`;
+                            appState.currentRenderedItems = [];
+                        }
+                        return;
+                    }
+
                     appState.pageToken = data.nextPageToken || "";
                     document.getElementById('pagination').classList.toggle('hidden', !appState.pageToken);
 
-                    const videoIds = data.items.map(item => item.snippet.resourceId.videoId).join(',');
-                    if(videoIds) {
+                    const videoIds = data.items.map(item => item.snippet?.resourceId?.videoId).filter(Boolean).join(',');
+                    if (videoIds) {
                         const statsRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${appState.apiKey}`);
                         const statsData = await statsRes.json();
-                        const formatted = statsData.items.map(item => ({ id: { kind: 'youtube#video', videoId: item.id }, snippet: item.snippet, statistics: item.statistics, contentDetails: item.contentDetails }));
+                        const formatted = (statsData.items || []).map(item => ({ id: { kind: 'youtube#video', videoId: item.id }, snippet: item.snippet, statistics: item.statistics, contentDetails: item.contentDetails }));
                         renderResults(formatted, !loadMore);
+                    } else if (!loadMore) {
+                        const cnt = await fetchChannelVideosBySearchFallback(false);
+                        if (cnt === 0) {
+                            document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצאו סרטונים בערוץ זה.</div>`;
+                            appState.currentRenderedItems = [];
+                        }
                     }
                 }
-            } catch(e) { console.error(e); }
+            } catch(e) {
+                console.error(e);
+                if (!loadMore) {
+                    try {
+                        const cnt = await fetchChannelVideosBySearchFallback(appState.channelViewMode === 'recent');
+                        if (cnt === 0) {
+                            document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50">לא נמצאו סרטונים בערוץ זה.</div>`;
+                            appState.currentRenderedItems = [];
+                        }
+                    } catch (e2) {
+                        document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 text-red-500">שגיאה בטעינת הערוץ.</div>`;
+                    }
+                }
+            }
         }
 
         async function openExternalPlaylist(playlistId, title) {
@@ -8846,13 +9435,13 @@
                                 </button>
 
                                 <div class="flex items-center gap-1 px-2 py-0.5 rounded-full transition w-fit border" onclick="event.stopPropagation();" style="background-color: var(--bg-surface); border-color: var(--border-color);">
-                                    <select id="dl-qual-${videoId}" class="bg-transparent text-[10px] outline-none cursor-pointer max-w-[78px]" style="color: var(--text-secondary); padding-left: 1.35rem; background-position: left 0.15rem center; background-size: 1.1em 1.1em;">
+                                    <select id="dl-qual-${videoId}" class="bg-transparent text-[10px] outline-none cursor-pointer max-w-[76px]" style="color: var(--text-secondary); padding-left: 1.35rem; background-position: left 0.15rem center; background-size: 1.1em 1.1em;">
+                                        <option value="2160" ${getDefaultDownloadQuality() === '2160' ? 'selected' : ''} style="background-color: var(--bg-surface);">2160p</option>
+                                        <option value="1440" ${getDefaultDownloadQuality() === '1440' ? 'selected' : ''} style="background-color: var(--bg-surface);">1440p</option>
                                         <option value="1080" ${getDefaultDownloadQuality() === '1080' ? 'selected' : ''} style="background-color: var(--bg-surface);">1080p</option>
-                                        <option value="1080_subs" ${getDefaultDownloadQuality() === '1080_subs' ? 'selected' : ''} style="background-color: var(--bg-surface);">1080+כתו'</option>
                                         <option value="720" ${getDefaultDownloadQuality() === '720' ? 'selected' : ''} style="background-color: var(--bg-surface);">720p</option>
-                                        <option value="720_subs" ${getDefaultDownloadQuality() === '720_subs' ? 'selected' : ''} style="background-color: var(--bg-surface);">720+כתו'</option>
                                         <option value="480" ${getDefaultDownloadQuality() === '480' ? 'selected' : ''} style="background-color: var(--bg-surface);">480p</option>
-                                        <option value="480_subs" ${getDefaultDownloadQuality() === '480_subs' ? 'selected' : ''} style="background-color: var(--bg-surface);">480+כתו'</option>
+                                        <option value="subs_he" style="background-color: var(--bg-surface);">כתו'</option>
                                         <option value="audio" ${getDefaultDownloadQuality() === 'audio' ? 'selected' : ''} style="background-color: var(--bg-surface);">MP3</option>
                                     </select>
                                     <div class="w-px h-3" style="background-color: var(--border-light);"></div>
