@@ -6533,22 +6533,25 @@
             flex: 0 0 54px;
             height: 54px;
             width: 100%;
-            padding: 0 14px;
+            padding: 0 10px 0 4px;
             background: #1a1a1a;
             border-top: 1px solid #2b2b2b;
             display: grid;
             grid-template-columns: 1fr auto 1fr;
             align-items: center;
-            gap: 12px;
+            gap: 8px;
             user-select: none;
         }
         .pip-track-info {
             min-width: 0;
+            width: 100%;
             display: flex;
             flex-direction: column;
             justify-content: center;
             text-align: right;
             overflow: hidden;
+            -webkit-mask-image: linear-gradient(to left, #000 72%, transparent 100%);
+            mask-image: linear-gradient(to left, #000 72%, transparent 100%);
         }
         .pip-track-title {
             font-size: 12.5px;
@@ -6556,7 +6559,7 @@
             color: #ffffff;
             white-space: nowrap;
             overflow: hidden;
-            text-overflow: ellipsis;
+            text-overflow: clip;
             line-height: 1.25;
         }
         .pip-track-channel {
@@ -6564,7 +6567,7 @@
             color: #a1a1aa;
             white-space: nowrap;
             overflow: hidden;
-            text-overflow: ellipsis;
+            text-overflow: clip;
             line-height: 1.25;
             margin-top: 1px;
         }
@@ -6642,20 +6645,20 @@
             transform: translateX(-50%) translateY(0);
         }
 
-        /* Windows 11 Volume Slider (flush to the left edge in RTL) */
+        /* Windows 11 Volume Slider (flush to the far LEFT edge in RTL: justify-self: end = left edge in RTL!) */
         .pip-volume-wrap {
             display: flex;
             align-items: center;
             justify-content: flex-start;
-            justify-self: start;
-            gap: 6px;
+            justify-self: end;
+            gap: 5px;
             direction: ltr;
             min-width: 0;
         }
         .win-vol-slider {
             -webkit-appearance: none;
             appearance: none;
-            width: 86px;
+            width: 84px;
             height: 4px;
             border-radius: 999px;
             background: linear-gradient(to right, #60a5fa 0%, #60a5fa var(--vol-pct, 100%), #3f3f46 var(--vol-pct, 100%), #3f3f46 100%);
@@ -6678,16 +6681,14 @@
             transform: scale(1.15);
         }
 
-        /* Responsive: hide track info when PiP is narrow, hide slider when very narrow */
-        @media (max-width: 479px) {
-            .pip-track-info { display: none; }
-            .win-media-bar { grid-template-columns: 1fr auto 1fr; }
-            .pip-transport { grid-column: 2; }
-            .pip-volume-wrap { grid-column: 3; }
+        /* Responsive: track info stays visible at all sizes with fade-out; only shrink slider slightly on narrow windows */
+        @media (max-width: 440px) {
+            .win-vol-slider { width: 56px; }
+            .pip-transport { gap: 4px; }
         }
         @media (max-width: 340px) {
             .win-vol-slider { display: none; }
-            .win-media-bar { padding: 0 8px; gap: 6px; }
+            .win-media-bar { padding: 0 6px 0 4px; gap: 6px; }
         }
     </style>
     <script>
@@ -7210,10 +7211,25 @@
                     };
                     pipWin.addEventListener('keydown', onPipKeyDown, true);
                     doc.addEventListener('keydown', onPipKeyDown, true);
+                    const reclaimPipFocus = () => {
+                        try {
+                            if (doc.activeElement && doc.activeElement.tagName === 'IFRAME') {
+                                pipWin.focus();
+                                doc.body.focus({ preventScroll: true });
+                            }
+                        } catch (e) {}
+                    };
+                    pipWin.addEventListener('blur', () => {
+                        setTimeout(reclaimPipFocus, 140);
+                    });
                     if (pipMount) {
                         pipMount.addEventListener('mouseleave', () => {
                             try { pipWin.focus(); doc.body.focus({ preventScroll: true }); } catch (e) {}
                         });
+                        pipMount.addEventListener('mouseenter', reclaimPipFocus);
+                        pipMount.addEventListener('wheel', (we) => {
+                            reclaimPipFocus();
+                        }, { passive: true });
                     }
                     const mediaBarEl = doc.querySelector('.win-media-bar');
                     if (mediaBarEl) {
