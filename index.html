@@ -910,7 +910,7 @@
                     <i class="fas fa-microphone text-gray-500 hover:text-blue-500 transition-colors"></i>
                 </button>
 
-                <button id="aiSearchBtn" onclick="performGeminiSearch()" class="px-4 transition z-10 flex items-center justify-center ai-btn-anim" style="background-color: var(--bg-input); border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);" title="חיפוש חכם בעזרת AI (Gemini)">
+                <button id="aiSearchBtn" onclick="performGeminiSearch()" class="ai-feature-only hidden px-4 transition z-10 flex items-center justify-center ai-btn-anim" style="background-color: var(--bg-input); border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);" title="חיפוש חכם בעזרת AI (Gemini)">
                     <svg class="w-5 h-5 hover:opacity-80 transition-all duration-300" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2004/svg">
                         <path d="M12 24C12 17.3726 6.62742 12 0 12C6.62742 12 12 6.62742 12 0C12 6.62742 17.3726 12 24 12C17.3726 12 12 17.3726 12 24Z" fill="url(#gemini-gradient)"/>
                         <defs>
@@ -999,8 +999,12 @@
                 <div onclick="loadResumeTab()" class="sidebar-item" id="navResume">
                     <i class="fas fa-play-circle text-lg text-blue-500"></i><span>המשך צפייה</span>
                 </div>
-                <div onclick="loadQueueTab()" class="sidebar-item" id="navQueue">
-                    <i class="fas fa-list-ol text-lg text-green-500"></i><span>תור השמעה</span>
+                <div onclick="loadQueueTab()" class="sidebar-item justify-between flex items-center" id="navQueue">
+                    <div class="flex items-center gap-3 truncate">
+                        <i class="fas fa-list-ol text-lg text-green-500 flex-shrink-0"></i>
+                        <span>תור השמעה</span>
+                    </div>
+                    <span id="queueCountBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-600 text-white flex-shrink-0">0</span>
                 </div>
                 <div onclick="loadDownloadHistoryTab()" class="sidebar-item justify-between flex items-center" id="navDownloads">
                     <div class="flex items-center gap-3 truncate">
@@ -1319,7 +1323,7 @@
         <span id="miniDlPillText">0%</span>
     </button>
 
-    <button id="igBotBtn" onclick="toggleIgBot()" class="fixed left-6 w-14 h-14 rounded-full flex items-center justify-center text-white shadow-[0_0_15px_rgba(59,130,246,0.5)] z-[500] hover:scale-110 transition-all duration-300 bg-gradient-to-tr from-blue-600 to-cyan-400 border border-white/20" style="bottom: 24px;" title="I.G. Bot - חיפוש AI חכם">
+    <button id="igBotBtn" onclick="toggleIgBot()" class="ai-feature-only hidden fixed left-6 w-14 h-14 rounded-full flex items-center justify-center text-white shadow-[0_0_15px_rgba(59,130,246,0.5)] z-[500] hover:scale-110 transition-all duration-300 bg-gradient-to-tr from-blue-600 to-cyan-400 border border-white/20" style="bottom: 24px;" title="I.G. Bot - חיפוש AI חכם">
         <i class="fas fa-robot text-2xl drop-shadow-md"></i>
     </button>
 
@@ -1484,8 +1488,48 @@
                                     <i class="fas fa-clock text-xl" id="playerWatchLaterIcon"></i>
                                 </button>
 
+                                <button id="watchYtMixBtn" onclick="startYouTubeAlgorithmMix()" class="px-3.5 h-10 rounded-full flex items-center gap-2 text-xs font-bold transition border shadow-sm hover:opacity-90" style="background: linear-gradient(135deg, rgba(239,68,68,0.16), rgba(249,115,22,0.16)); border-color: rgba(239,68,68,0.45); color: var(--text-primary);" title="טען מיקס של 50 שירים לפי האלגוריתם של יוטיוב (ללא AI)">
+                                    <i class="fas fa-compact-disc text-red-500" id="watchYtMixIcon"></i>
+                                    <span id="watchYtMixLabel">מיקס יוטיוב (50)</span>
+                                </button>
+                                <button id="watchAiExplainBtn" onclick="toggleVideoAiPanel()" class="ai-feature-only hidden px-3.5 h-10 rounded-full flex items-center gap-2 text-xs font-bold transition border shadow-sm hover:opacity-90" style="background: linear-gradient(135deg, rgba(59,130,246,0.16), rgba(168,85,247,0.18)); border-color: rgba(139,92,246,0.45); color: var(--text-primary);" title="הסבר על הסרטון ושאלות עם Gemini 3.5 Flash Lite">
+                                    <i class="fas fa-wand-magic-sparkles text-purple-400"></i>
+                                    <span>הסבר על הסרטון</span>
+                                </button>
                                 <button id="playerLikeBtn" onclick="toggleLocalLike()" class="w-10 h-10 rounded-full flex items-center justify-center transition" style="background-color: var(--bg-surface); color: var(--text-secondary);" title="אהבתי">
                                     <i class="far fa-heart text-xl"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="videoAiPanel" class="hidden mb-5 rounded-2xl border overflow-hidden shadow-lg" style="background-color: var(--bg-surface); border-color: rgba(139,92,246,0.38);">
+                            <div class="px-4 py-3 flex items-center justify-between border-b gap-2" style="border-color: var(--border-color); background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(168,85,247,0.12));">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-wand-magic-sparkles text-purple-400"></i>
+                                    <span class="font-bold text-sm" style="color: var(--text-primary);">הסבר ושאלות על הסרטון</span>
+                                    <span id="videoAiModelBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full border" style="background-color: var(--bg-card); border-color: rgba(139,92,246,0.35); color: #a78bfa;">Gemini 3.5 Flash Lite</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="explainCurrentVideoWithGemini(true)" class="text-xs px-2.5 py-1 rounded-lg border hover:opacity-80 transition flex items-center gap-1" style="background-color: var(--bg-card); border-color: var(--border-color); color: var(--text-secondary);" title="הסבר מחדש">
+                                        <i class="fas fa-rotate-right text-[11px]"></i>
+                                        <span>הסבר מחדש</span>
+                                    </button>
+                                    <button type="button" onclick="closeVideoAiPanel()" class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/10 transition" style="color: var(--text-secondary);" title="סגור">
+                                        <i class="fas fa-times text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="videoAiMessages" class="p-4 flex flex-col gap-3 max-h-80 overflow-y-auto custom-scrollbar text-sm" style="background-color: var(--bg-main);"></div>
+                            <div class="px-4 py-2 flex flex-wrap gap-1.5 border-t" style="border-color: var(--border-color); background-color: var(--bg-surface);">
+                                <button type="button" onclick="askVideoAiQuickPrompt('סכם לי את הסרטון ב-3 נקודות קצרות')" class="text-[11px] px-2.5 py-1 rounded-full border hover:border-purple-400 transition" style="background-color: var(--bg-card); border-color: var(--border-color); color: var(--text-secondary);">סכם ב-3 נקודות</button>
+                                <button type="button" onclick="askVideoAiQuickPrompt('מה המסר המרכזי או הנושא העיקרי של הסרטון?')" class="text-[11px] px-2.5 py-1 rounded-full border hover:border-purple-400 transition" style="background-color: var(--bg-card); border-color: var(--border-color); color: var(--text-secondary);">מה המסר המרכזי?</button>
+                                <button type="button" onclick="askVideoAiQuickPrompt('האם יש מושגים חשובים או פרטים מעניינים שמוזכרים בסרטון?')" class="text-[11px] px-2.5 py-1 rounded-full border hover:border-purple-400 transition" style="background-color: var(--bg-card); border-color: var(--border-color); color: var(--text-secondary);">פרטים חשובים</button>
+                            </div>
+                            <div class="p-3 border-t flex items-center gap-2" style="border-color: var(--border-color); background-color: var(--bg-card);">
+                                <input type="text" id="videoAiInput" placeholder="שאל שאלה על הסרטון הזה..." class="flex-1 bg-transparent outline-none text-sm px-3 py-1.5 rounded-xl border" style="background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-primary);" onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendVideoAiQuestion(); }">
+                                <button type="button" id="videoAiSendBtn" onclick="sendVideoAiQuestion()" class="px-4 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition flex items-center gap-1.5">
+                                    <span>שלח</span>
+                                    <i class="fas fa-paper-plane text-[11px]"></i>
                                 </button>
                             </div>
                         </div>
@@ -1661,8 +1705,11 @@
                                 <input type="text" id="apiKeyInput" dir="ltr" onfocus="if(this.value.includes('•')) this.value='';" onblur="if(this.value==='') this.value=maskApiKey(localStorage.getItem('yt_api_key'));" class="w-full text-left border rounded-xl py-2.5 px-3.5 text-xs outline-none transition font-mono" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
                             </div>
                             <div>
-                                <div class="text-xs font-bold mb-1" style="color: var(--text-primary);">Gemini API Key (לחיפוש חכם ו-I.G Bot)</div>
-                                <input type="text" id="geminiApiKeyInput" dir="ltr" onfocus="if(this.value.includes('•')) this.value='';" onblur="if(this.value==='') this.value=maskApiKey(localStorage.getItem('yt_gemini_api_key'));" class="w-full text-left border rounded-xl py-2.5 px-3.5 text-xs outline-none transition font-mono" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                                <div class="flex items-center justify-between mb-1">
+                                    <div class="text-xs font-bold" style="color: var(--text-primary);">Gemini API Key (לחיפוש חכם, הסבר סרטון ו-I.G Bot)</div>
+                                    <button type="button" onclick="clearGeminiApiKeyInput()" class="text-[11px] font-bold text-red-400 hover:text-red-300 transition">נקה מפתח</button>
+                                </div>
+                                <input type="text" id="geminiApiKeyInput" dir="ltr" data-cleared="false" oninput="this.dataset.cleared='false'" onfocus="if(this.value.includes('•')) this.value='';" onblur="if(this.value==='' && this.dataset.cleared!=='true') this.value=maskApiKey(localStorage.getItem('yt_gemini_api_key'));" class="w-full text-left border rounded-xl py-2.5 px-3.5 text-xs outline-none transition font-mono" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
                             </div>
                             <div>
                                 <div class="text-xs font-bold mb-1" style="color: var(--text-primary);">Google Client ID (להתחברות לחשבון)</div>
@@ -2504,9 +2551,25 @@
 
             if (appState.tempQueue.length > 0) {
                 const nextVideo = appState.tempQueue.shift();
+                updateQueueCountBadge();
                 openPlayer(nextVideo.id, nextVideo.title, nextVideo.thumbnail, nextVideo.channel, nextVideo.duration, keepMinimized);
                 showToast(`מנגן מהתור. נותרו: ${appState.tempQueue.length}`);
-                if (appState.searchContext === 'queue') loadQueueTab(true);
+                if (appState.searchContext === 'queue') loadQueueTab(true, true);
+                if (appState.ytMixActive && appState.tempQueue.length <= 3) {
+                    refillYouTubeMixQueue(50, true);
+                }
+            } else if (appState.ytMixActive) {
+                showToast('המיקס הסתיים — מייבא 50 שירים נוספים מיוטיוב...');
+                refillYouTubeMixQueue(50, false).then((added) => {
+                    if (added > 0 && appState.tempQueue.length > 0) {
+                        const nextVideo = appState.tempQueue.shift();
+                        updateQueueCountBadge();
+                        openPlayer(nextVideo.id, nextVideo.title, nextVideo.thumbnail, nextVideo.channel, nextVideo.duration, keepMinimized);
+                        if (appState.searchContext === 'queue') loadQueueTab(true, true);
+                    } else {
+                        playNextVideo(keepMinimized);
+                    }
+                });
             } else {
                 playNextVideo(keepMinimized);
             }
@@ -2921,6 +2984,7 @@
         function addToQueue(videoObj, event) {
             if(event) event.stopPropagation();
             appState.tempQueue.push(videoObj);
+            updateQueueCountBadge();
             showToast(`נוסף לתור ההשמעה (${appState.tempQueue.length} בתור)`);
             if (appState.searchContext === 'queue') loadQueueTab(true);
             if (appState.isYouTubeMode) populateUpNext();
@@ -5682,7 +5746,28 @@
             grid.appendChild(clearBtn);
         }
 
-        function loadQueueTab(isHistoryNav = false) {
+        function updateQueueCountBadge() {
+            const badge = document.getElementById('queueCountBadge');
+            if (!badge) return;
+            const count = Array.isArray(appState.tempQueue) ? appState.tempQueue.length : 0;
+            if (count > 0) {
+                badge.textContent = String(count);
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function clearQueueAndMix() {
+            appState.tempQueue = [];
+            appState.ytMixActive = false;
+            if (appState.ytMixPlayedIds) appState.ytMixPlayedIds.clear();
+            updateQueueCountBadge();
+            if (appState.isYouTubeMode) populateUpNext();
+            loadQueueTab(true);
+        }
+
+        function loadQueueTab(isHistoryNav = false, keepPlayerOpen = false) {
             if (appState.isSelectionMode) toggleSelectionMode();
             setActiveNavItem('navQueue');
             appState.searchContext = 'queue'; 
@@ -5690,16 +5775,30 @@
             document.getElementById('internalSearch').classList.remove('hidden');
             if (!isHistoryNav) pushHistory({ type: 'queue' });
 
-            document.getElementById('sectionTitle').innerText = "תור השמעה";
-            document.getElementById('sectionTitle').classList.remove('hidden');
+            const titleEl = document.getElementById('sectionTitle');
+            if (appState.ytMixActive) {
+                titleEl.innerHTML = `
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span>תור השמעה (${appState.tempQueue.length})</span>
+                        <span class="text-xs font-bold px-3 py-1 rounded-full border flex items-center gap-1.5" style="background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.45); color: #f87171;">
+                            <i class="fas fa-compact-disc fa-spin"></i>
+                            מיקס יוטיוב פעיל • ייבא 50 נוספים אוטומטית בסיום
+                        </span>
+                    </div>
+                `;
+            } else {
+                titleEl.innerText = appState.tempQueue.length > 0 ? `תור השמעה (${appState.tempQueue.length})` : "תור השמעה";
+            }
+            titleEl.classList.remove('hidden');
             document.getElementById('pagination').classList.add('hidden');
             document.getElementById('exportUrlsBtn').classList.add('hidden'); 
             
-            if (appState.currentVideoId && !appState.isYouTubeMode) minimizePlayer();
+            if (appState.currentVideoId && !appState.isYouTubeMode && !keepPlayerOpen) minimizePlayer();
 
             if (appState.tempQueue.length === 0) {
                 document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50" style="color: var(--text-secondary);">תור ההשמעה ריק.</div>`;
                 appState.currentRenderedItems = [];
+                updateQueueCountBadge();
                 return;
             }
 
@@ -5711,12 +5810,16 @@
             }));
 
             renderResults(formattedItems, true);
+            updateQueueCountBadge();
 
             const grid = document.getElementById('resultsGrid');
-            const clearBtn = document.createElement('div');
-            clearBtn.className = "col-span-full flex justify-center mt-8";
-            clearBtn.innerHTML = `<button onclick="appState.tempQueue = []; loadQueueTab(true);" class="px-6 py-2 rounded-full text-sm border transition flex items-center" style="background-color: rgba(153, 0, 0, 0.2); border-color: red; color: red;"><i class="fas fa-trash-alt ml-2"></i> נקה תור השמעה</button>`;
-            grid.appendChild(clearBtn);
+            const actionsWrap = document.createElement('div');
+            actionsWrap.className = "col-span-full flex flex-wrap justify-center gap-3 mt-8";
+            actionsWrap.innerHTML = `
+                ${appState.ytMixActive ? `<button onclick="refillYouTubeMixQueue(50, false)" class="px-6 py-2 rounded-full text-sm font-bold border transition flex items-center gap-2 hover:opacity-90" style="background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: var(--text-primary);"><i class="fas fa-plus-circle text-red-500"></i> ייבא 50 שירים נוספים למיקס</button>` : ''}
+                <button onclick="clearQueueAndMix()" class="px-6 py-2 rounded-full text-sm border transition flex items-center" style="background-color: rgba(153, 0, 0, 0.2); border-color: red; color: red;"><i class="fas fa-trash-alt ml-2"></i> נקה תור השמעה</button>
+            `;
+            grid.appendChild(actionsWrap);
         }
 
         async function loadLocalSubscriptionsFeed(isHistoryNav = false) {
@@ -6129,56 +6232,30 @@
                 if (playerParent) playerParent.id = 'playerContainerWrapper';
             }
 
-            const existingIframe = playerParent ? playerParent.querySelector('iframe') : null;
-
-            // אם הנגן כבר קיים ומוכן בחלון הראשי - טען את הסרטון ישירות ללא הריסת ה-iframe!
-            // זה מאיץ את הטעינה פי 5 ומאפשר מעבר אוטומטי לסרטון הבא גם כשנמצאים בחלון גוגל אחר!
-            if (ytPlayer && ytPlayerReady && existingIframe && typeof ytPlayer.loadVideoById === 'function') {
+            // השמד תמיד את הנגן הקודם ובנה iframe חדש נקי (מונע היתקעות על דף חסימה של נטפרי מסרטון קודם)
+            if (ytPlayer) {
                 try {
-                    ytPlayer.loadVideoById({
-                        videoId: videoId,
-                        startSeconds: cleanStart
-                    });
-                    if (!appState.userChangedVolume) {
-                        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(100);
-                    }
-                    ytPlayer.playVideo();
-                } catch (e) {
-                    try { ytPlayer.loadVideoById(videoId, cleanStart); } catch (e2) {}
-                }
-                [120, 350, 750, 1400, 2400].forEach(delay => {
-                    setTimeout(() => {
-                        if (appState.currentVideoId !== videoId || appState.isVideoPaused) return;
-                        if (pipWindowRef && !pipWindowRef.closed) return;
-                        try {
-                            const st = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                            if (st !== 1) {
-                                ytPlayer.playVideo();
-                                sendDirectPlayToMainIframe();
-                            }
-                        } catch (e) {}
-                    }, delay);
-                });
-                return;
-            }
-
-            pendingMainLoad = { videoId, startSeconds: cleanStart };
-
-            if (ytPlayer && !existingIframe) {
+                    if (typeof ytPlayer.stopVideo === 'function') ytPlayer.stopVideo();
+                } catch (e) {}
                 try {
                     if (typeof ytPlayer.destroy === 'function') ytPlayer.destroy();
                 } catch (e) {}
                 ytPlayer = null;
-                ytPlayerReady = false;
             }
+            ytPlayerReady = false;
+            pendingMainLoad = { videoId, startSeconds: cleanStart };
 
-            if (ytPlayer && !ytPlayerReady) {
-                return;
-            }
-
-            if (playerParent && !playerParent.querySelector('#playerFrame')) {
-                playerParent.innerHTML = '<div id="playerFrame" class="w-full h-full absolute inset-0"></div>';
+            if (playerParent) {
+                const oldOsd = playerParent.querySelector('#playerOsdToast');
+                playerParent.querySelectorAll('iframe, #playerFrame').forEach(el => el.remove());
+                const freshFrame = document.createElement('div');
+                freshFrame.id = 'playerFrame';
+                freshFrame.className = 'w-full h-full absolute inset-0';
+                if (oldOsd) {
+                    playerParent.insertBefore(freshFrame, oldOsd);
+                } else {
+                    playerParent.appendChild(freshFrame);
+                }
             }
 
             if (!window.YT || !window.YT.Player) {
@@ -6362,7 +6439,12 @@
 
         function getNextVideoCandidate(currentId) {
             if (appState.tempQueue.length > 0) {
-                return { item: appState.tempQueue.shift(), fromQueue: true };
+                const nextItem = appState.tempQueue.shift();
+                updateQueueCountBadge();
+                if (appState.ytMixActive && appState.tempQueue.length <= 3) {
+                    refillYouTubeMixQueue(50, true);
+                }
+                return { item: nextItem, fromQueue: true };
             }
             // חפש קודם ברשימה הנוכחית שמוצגת על המסך, ואם המשתמש עבר טאב או שהרשימה השתנתה - חפש ברשימת ההשמעה הפעילה שבה התחיל הניגון
             let nextFromCurrent = extractVideoCandidateFromList(appState.currentRenderedItems, currentId);
@@ -6501,7 +6583,7 @@
                     }
                     const pipWin = await window.documentPictureInPicture.requestWindow({
                         width: 520,
-                        height: 346
+                        height: 364
                     });
                     pipWindowRef = pipWin;
                     appState.isOpeningPip = false;
@@ -6523,10 +6605,78 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body { width: 100%; height: 100%; background: #0f0f0f; overflow: hidden; font-family: 'Segoe UI', Assistant, sans-serif; display: flex; flex-direction: column; color: #f3f4f6; }
-        #pipMount { flex: 1 1 auto; min-height: 0; width: 100%; position: relative; background: #000; }
-        #pipMount iframe, #pipPlayerDiv { width: 100% !important; height: 100% !important; border: none !important; display: block !important; position: absolute !important; inset: 0 !important; }
+        #pipMount { flex: 1 1 auto; min-height: 0; width: 100%; position: relative; background: #000; overflow: hidden; }
+        #pipMount iframe, #pipPlayerDiv { width: 100% !important; height: 100% !important; border: none !important; display: block !important; position: absolute !important; inset: 0 !important; pointer-events: none !important; }
+        #pipVideoShield { position: absolute; inset: 0; z-index: 20; background: transparent; cursor: pointer; }
         #pipOsd { pointer-events: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 40; padding: 7px 14px; border-radius: 12px; background: rgba(0,0,0,0.82); color: #fff; font-weight: 600; font-size: 13px; border: 1px solid rgba(255,255,255,0.16); backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.15s; max-width: 85%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #pipOsd.show { opacity: 1; }
+
+        /* YouTube-style Red Progress Bar + Time Strip */
+        .pip-progress-strip {
+            flex: 0 0 auto;
+            width: 100%;
+            background: #141414;
+            padding: 6px 10px 3px 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            direction: ltr;
+            user-select: none;
+        }
+        .pip-progress-hit {
+            flex: 1 1 auto;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            touch-action: none;
+        }
+        .pip-progress-track {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 999px;
+            position: relative;
+            transition: height 0.12s ease;
+        }
+        .pip-progress-hit:hover .pip-progress-track,
+        .pip-progress-hit.dragging .pip-progress-track {
+            height: 6px;
+        }
+        .pip-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #ff0000;
+            border-radius: 999px;
+            position: relative;
+        }
+        .pip-progress-thumb {
+            position: absolute;
+            right: -6px;
+            top: 50%;
+            transform: translateY(-50%) scale(0);
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff0000;
+            box-shadow: 0 0 6px rgba(0, 0, 0, 0.75);
+            transition: transform 0.12s ease;
+            pointer-events: none;
+        }
+        .pip-progress-hit:hover .pip-progress-thumb,
+        .pip-progress-hit.dragging .pip-progress-thumb {
+            transform: translateY(-50%) scale(1);
+        }
+        .pip-time-readout {
+            flex: 0 0 auto;
+            font-size: 11px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            color: #d4d4d8;
+            white-space: nowrap;
+            letter-spacing: 0.2px;
+        }
 
         /* Windows 11 Media Player Transport Bar */
         .win-media-bar {
@@ -6715,7 +6865,16 @@
 <body tabindex="-1">
     <div id="pipMount">
         <div id="pipPlayerDiv"></div>
+        <div id="pipVideoShield" title="לחץ להפעלה או השהייה"></div>
         <div id="pipOsd"></div>
+    </div>
+    <div class="pip-progress-strip" dir="ltr">
+        <div class="pip-progress-hit" id="pipProgressHit" title="דלג במיקום הסרטון">
+            <div class="pip-progress-track">
+                <div class="pip-progress-fill" id="pipProgressFill"><div class="pip-progress-thumb"></div></div>
+            </div>
+        </div>
+        <div class="pip-time-readout" id="pipTimeReadout">0:00 / 0:00</div>
     </div>
     <div class="win-media-bar">
         <div class="pip-track-info">
@@ -6768,6 +6927,29 @@
                     const pipPlayPauseIcon = doc.getElementById('pipPlayPauseIcon');
                     const pipTrackTitleEl = doc.getElementById('pipTrackTitle');
                     const pipTrackChannelEl = doc.getElementById('pipTrackChannel');
+                    const pipVideoShield = doc.getElementById('pipVideoShield');
+                    const pipProgressHit = doc.getElementById('pipProgressHit');
+                    const pipProgressFill = doc.getElementById('pipProgressFill');
+                    const pipTimeReadout = doc.getElementById('pipTimeReadout');
+                    let isDraggingPipSeek = false;
+
+                    const formatPipClock = (sec) => {
+                        const s = Math.max(0, Math.floor(Number(sec) || 0));
+                        const h = Math.floor(s / 3600);
+                        const m = Math.floor((s % 3600) / 60);
+                        const r = s % 60;
+                        const pad = (n) => String(n).padStart(2, '0');
+                        return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${m}:${pad(r)}`;
+                    };
+
+                    const updatePipProgressUI = (curSec, totalSec) => {
+                        const total = Math.max(0, Number(totalSec) || 0);
+                        const cur = Math.max(0, total > 0 ? Math.min(total, Number(curSec) || 0) : (Number(curSec) || 0));
+                        const pct = total > 0 ? Math.min(100, Math.max(0, (cur / total) * 100)) : 0;
+                        if (pipProgressFill) pipProgressFill.style.width = `${pct.toFixed(2)}%`;
+                        if (pipTimeReadout) pipTimeReadout.textContent = `${formatPipClock(cur)} / ${formatPipClock(total)}`;
+                    };
+                    updatePipProgressUI(pipTrackedTime, pipTotalDuration);
 
                     const updatePipVolumeUI = (vol, muted) => {
                         const effectiveVol = muted ? 0 : Math.min(100, Math.max(0, Math.round(vol)));
@@ -6855,9 +7037,12 @@
                                 pipTotalDuration = pDur;
                                 appState.lastKnownDurationSec = pDur;
                             }
-                            if (typeof pTime === 'number' && pTime > 0) {
+                            if (typeof pTime === 'number' && pTime >= 0 && !isDraggingPipSeek) {
                                 pipTrackedTime = pTime;
-                                savePlaybackTimeToResume(videoId, pipTrackedTime);
+                                if (pTime > 0) savePlaybackTimeToResume(videoId, pipTrackedTime);
+                            }
+                            if (!isDraggingPipSeek) {
+                                updatePipProgressUI(pipTrackedTime, pipTotalDuration);
                             }
 
                             if (pState === 0) {
@@ -6944,9 +7129,13 @@
                         const pipVars = {
                             autoplay: 1,
                             mute: appState.pipUsingFallbackAudio ? 1 : 0,
+                            controls: 0,
+                            modestbranding: 1,
+                            iv_load_policy: 3,
+                            disablekb: 1,
                             enablejsapi: 1,
                             rel: 0,
-                            fs: 1,
+                            fs: 0,
                             playsinline: 1,
                             start: Math.max(0, Math.floor(Number(startSec) || 0))
                         };
@@ -7030,6 +7219,7 @@
                             duration: targetV.duration
                         };
                         pipTotalDuration = parseDurationToSeconds(targetV.duration || '') || 0;
+                        updatePipProgressUI(0, pipTotalDuration);
                         safeToLocalHistory(targetV.id, targetV.title, targetV.thumbnail, targetV.channel);
                         try {
                             doc.title = targetV.title || 'YouTube Floating Player';
@@ -7222,14 +7412,64 @@
                     pipWin.addEventListener('blur', () => {
                         setTimeout(reclaimPipFocus, 140);
                     });
+                    if (pipVideoShield) {
+                        pipVideoShield.addEventListener('click', (ev) => {
+                            ev.preventDefault();
+                            try { pipWin.focus(); doc.body.focus({ preventScroll: true }); } catch (e) {}
+                            togglePipPlayPause();
+                        });
+                        pipVideoShield.addEventListener('wheel', (we) => {
+                            we.preventDefault();
+                            const delta = we.deltaY < 0 ? 5 : -5;
+                            applyPipVolumeValue(pipVolume + delta);
+                            showPipOsd(pipVolume === 0 ? '🔇 0%' : `🔊 ${pipVolume}%`);
+                        }, { passive: false });
+                    }
+                    if (pipProgressHit) {
+                        const seekPipFromClientX = (clientX, commitSeek) => {
+                            const rect = pipProgressHit.getBoundingClientRect();
+                            if (!rect || rect.width <= 0 || pipTotalDuration <= 0) return;
+                            const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+                            const targetSec = ratio * pipTotalDuration;
+                            pipTrackedTime = targetSec;
+                            updatePipProgressUI(targetSec, pipTotalDuration);
+                            if (commitSeek) {
+                                if (pipYtPlayer && pipPlayerReady) {
+                                    try { pipYtPlayer.seekTo(targetSec, true); } catch (err) {}
+                                }
+                                if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+                                    try { ytPlayer.seekTo(targetSec, true); } catch (err) {}
+                                }
+                                savePlaybackTimeToResume(videoId, targetSec, true);
+                                showPipOsd(formatPipClock(targetSec));
+                            }
+                        };
+                        pipProgressHit.addEventListener('pointerdown', (pe) => {
+                            pe.preventDefault();
+                            isDraggingPipSeek = true;
+                            pipProgressHit.classList.add('dragging');
+                            try { pipProgressHit.setPointerCapture(pe.pointerId); } catch (err) {}
+                            seekPipFromClientX(pe.clientX, false);
+                        });
+                        pipProgressHit.addEventListener('pointermove', (pe) => {
+                            if (!isDraggingPipSeek) return;
+                            seekPipFromClientX(pe.clientX, false);
+                        });
+                        const finishPipSeek = (pe) => {
+                            if (!isDraggingPipSeek) return;
+                            isDraggingPipSeek = false;
+                            pipProgressHit.classList.remove('dragging');
+                            seekPipFromClientX(pe.clientX, true);
+                            try { pipWin.focus(); doc.body.focus({ preventScroll: true }); } catch (e) {}
+                        };
+                        pipProgressHit.addEventListener('pointerup', finishPipSeek);
+                        pipProgressHit.addEventListener('pointercancel', finishPipSeek);
+                    }
                     if (pipMount) {
                         pipMount.addEventListener('mouseleave', () => {
                             try { pipWin.focus(); doc.body.focus({ preventScroll: true }); } catch (e) {}
                         });
                         pipMount.addEventListener('mouseenter', reclaimPipFocus);
-                        pipMount.addEventListener('wheel', (we) => {
-                            reclaimPipFocus();
-                        }, { passive: true });
                     }
                     const mediaBarEl = doc.querySelector('.win-media-bar');
                     if (mediaBarEl) {
@@ -7501,6 +7741,310 @@
             }
         })();
 
+        // === מיקס יוטיוב (50 שירים לפי האלגוריתם של יוטיוב דרך ה-API, ללא תלות ב-AI + ייבוא אוטומטי של 50 נוספים בסיום) ===
+        appState.ytMixActive = false;
+        appState.ytMixPlayedIds = new Set();
+        let ytMixLoading = false;
+        let ytMixRefilling = false;
+
+        async function fetchYouTubeMixBatch(seedTrack, targetCount = 50, excludeIds = new Set()) {
+            const vidId = seedTrack?.id;
+            if (!vidId) return [];
+
+            const seenIds = new Set(excludeIds);
+            seenIds.add(vidId);
+            const mixTracks = [];
+            const addTrack = (item) => {
+                if (!item || !item.id || seenIds.has(item.id) || mixTracks.length >= targetCount) return;
+                seenIds.add(item.id);
+                mixTracks.push({
+                    id: item.id,
+                    title: item.title || 'שיר ממיקס יוטיוב',
+                    thumbnail: item.thumbnail || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+                    channel: item.channel || '',
+                    duration: item.duration || ''
+                });
+            };
+
+            const apiKey = (appState.apiKey || '').trim();
+            const curTitle = (seedTrack.title || '').trim();
+            const curChannel = (seedTrack.channel || '').trim();
+            const curChannelId = seedTrack.channelId || videoChannelMap[vidId]?.channelId || '';
+
+            const fetchJsonTimeout = async (url, timeoutMs = 4500) => {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+                try {
+                    const res = await fetch(url, { signal: ctrl.signal });
+                    if (!res.ok) return null;
+                    return await res.json();
+                } catch (e) {
+                    return null;
+                } finally {
+                    clearTimeout(timer);
+                }
+            };
+
+            // שלב 1: בקשה ישירה מ-YouTube Data API לפלייליסט המיקס האלגוריתמי (RD<videoId>)
+            if (apiKey) {
+                let nextPage = '';
+                for (let page = 0; page < 2 && mixTracks.length < targetCount; page++) {
+                    const pageParam = nextPage ? `&pageToken=${encodeURIComponent(nextPage)}` : '';
+                    const rdUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent('RD' + vidId)}&maxResults=50${pageParam}&key=${encodeURIComponent(apiKey)}`;
+                    const rdData = await fetchJsonTimeout(rdUrl, 5000);
+                    if (!rdData || !Array.isArray(rdData.items) || rdData.items.length === 0) break;
+                    for (const it of rdData.items) {
+                        const id = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+                        if (!id) continue;
+                        addTrack({
+                            id,
+                            title: it.snippet?.title || '',
+                            thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+                            channel: it.snippet?.videoOwnerChannelTitle || it.snippet?.channelTitle || ''
+                        });
+                    }
+                    nextPage = rdData.nextPageToken || '';
+                    if (!nextPage) break;
+                }
+            }
+
+            // שלב 2: משיכת המיקס האלגוריתמי (RD / Related) דרך שרתי המראה במידת הצורך
+            if (mixTracks.length < targetCount) {
+                const mirrorUrls = [
+                    { type: 'invidious_mix', url: `https://inv.nadeko.net/api/v1/mixes/${encodeURIComponent('RD' + vidId)}` },
+                    { type: 'invidious_mix', url: `https://yewtu.be/api/v1/mixes/${encodeURIComponent('RD' + vidId)}` },
+                    { type: 'piped_stream', url: `https://pipedapi.kavin.rocks/streams/${encodeURIComponent(vidId)}` },
+                    { type: 'piped_stream', url: `https://api.piped.private.coffee/streams/${encodeURIComponent(vidId)}` }
+                ];
+                for (const src of mirrorUrls) {
+                    if (mixTracks.length >= targetCount) break;
+                    const data = await fetchJsonTimeout(src.url, 2500);
+                    if (!data) continue;
+                    if (src.type === 'invidious_mix' && Array.isArray(data.videos)) {
+                        for (const v of data.videos) {
+                            if (!v.videoId) continue;
+                            addTrack({
+                                id: v.videoId,
+                                title: v.title || '',
+                                thumbnail: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+                                channel: v.author || ''
+                            });
+                        }
+                    } else if (src.type === 'piped_stream' && Array.isArray(data.relatedStreams)) {
+                        for (const r of data.relatedStreams) {
+                            const m = String(r.url || '').match(/v=([a-zA-Z0-9_-]{11})/);
+                            if (!m) continue;
+                            addTrack({
+                                id: m[1],
+                                title: r.title || '',
+                                thumbnail: r.thumbnail || `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg`,
+                                channel: r.uploaderName || ''
+                            });
+                        }
+                    }
+                }
+            }
+
+            // שלב 3: השלמה ל-50 שירים דרך YouTube Data API v3 (פלייליסטים משותפים + קטגוריית מוזיקה + ערוץ הזמר)
+            if (apiKey && mixTracks.length < targetCount) {
+                const cleanArtist = curChannel.replace(/\s*-\s*Topic$/i, '').replace(/\s*–\s*נושא$/i, '').trim();
+                const cleanTitle = curTitle.replace(/[\(\[\|].*?[\)\]\|]/g, ' ').replace(/\s+/g, ' ').trim();
+                const baseQuery = (cleanArtist && cleanTitle.toLowerCase().includes(cleanArtist.toLowerCase()))
+                    ? cleanTitle
+                    : `${cleanArtist} ${cleanTitle}`.trim();
+
+                if (baseQuery) {
+                    const plSearchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=5&q=${encodeURIComponent(baseQuery)}&key=${encodeURIComponent(apiKey)}`;
+                    const plSearch = await fetchJsonTimeout(plSearchUrl, 4500);
+                    if (plSearch && Array.isArray(plSearch.items)) {
+                        for (const pl of plSearch.items) {
+                            if (mixTracks.length >= targetCount) break;
+                            const plId = pl.id?.playlistId;
+                            if (!plId) continue;
+                            const plItemsUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(plId)}&maxResults=25&key=${encodeURIComponent(apiKey)}`;
+                            const plItems = await fetchJsonTimeout(plItemsUrl, 4000);
+                            if (plItems && Array.isArray(plItems.items)) {
+                                for (const it of plItems.items) {
+                                    const id = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+                                    if (!id || it.snippet?.title === 'Deleted video' || it.snippet?.title === 'Private video') continue;
+                                    addTrack({
+                                        id,
+                                        title: it.snippet?.title || '',
+                                        thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+                                        channel: it.snippet?.videoOwnerChannelTitle || it.snippet?.channelTitle || ''
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (mixTracks.length < targetCount && baseQuery) {
+                    const relUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=35&q=${encodeURIComponent(baseQuery)}&key=${encodeURIComponent(apiKey)}`;
+                    const relData = await fetchJsonTimeout(relUrl, 4500);
+                    if (relData && Array.isArray(relData.items)) {
+                        for (const it of relData.items) {
+                            const id = it.id?.videoId;
+                            if (!id) continue;
+                            addTrack({
+                                id,
+                                title: it.snippet?.title || '',
+                                thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+                                channel: it.snippet?.channelTitle || ''
+                            });
+                        }
+                    }
+                }
+
+                if (mixTracks.length < targetCount && curChannelId) {
+                    const chUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&channelId=${encodeURIComponent(curChannelId)}&order=viewCount&maxResults=25&key=${encodeURIComponent(apiKey)}`;
+                    const chData = await fetchJsonTimeout(chUrl, 4500);
+                    if (chData && Array.isArray(chData.items)) {
+                        for (const it of chData.items) {
+                            const id = it.id?.videoId;
+                            if (!id) continue;
+                            addTrack({
+                                id,
+                                title: it.snippet?.title || '',
+                                thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+                                channel: it.snippet?.channelTitle || ''
+                            });
+                        }
+                    }
+                }
+            }
+
+            // השלמת משך הסרטון (duration) בקריאה מאוחדת אחת של ה-API
+            if (apiKey && mixTracks.length > 0) {
+                const missingDurIds = mixTracks.filter(t => !t.duration).map(t => t.id).slice(0, 50);
+                if (missingDurIds.length > 0) {
+                    const detUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${missingDurIds.join(',')}&key=${encodeURIComponent(apiKey)}`;
+                    const detData = await fetchJsonTimeout(detUrl, 4000);
+                    if (detData && Array.isArray(detData.items)) {
+                        const durMap = {};
+                        detData.items.forEach(d => { durMap[d.id] = d.contentDetails?.duration || ''; });
+                        mixTracks.forEach(t => { if (!t.duration && durMap[t.id]) t.duration = durMap[t.id]; });
+                    }
+                }
+            }
+
+            return mixTracks.slice(0, targetCount);
+        }
+
+        async function refillYouTubeMixQueue(targetCount = 50, silent = true) {
+            if (!appState.ytMixActive || ytMixRefilling) return 0;
+            ytMixRefilling = true;
+            try {
+                // בחר את השיר האחרון שבתור או את השיר המתנגן כרגע כבסיס ל-50 השירים הבאים
+                const lastQueued = appState.tempQueue.length > 0 ? appState.tempQueue[appState.tempQueue.length - 1] : null;
+                const seedTrack = lastQueued || {
+                    id: appState.currentVideoId,
+                    title: appState.currentVideoDetails?.title || document.getElementById('fullTitle')?.innerText || '',
+                    channel: appState.currentVideoDetails?.channel || document.getElementById('modalChannelTitle')?.innerText || '',
+                    channelId: appState.currentVideoDetails?.channelId || videoChannelMap[appState.currentVideoId]?.channelId || ''
+                };
+                if (!seedTrack || !seedTrack.id) return 0;
+
+                if (!appState.ytMixPlayedIds) appState.ytMixPlayedIds = new Set();
+                if (appState.currentVideoId) appState.ytMixPlayedIds.add(appState.currentVideoId);
+                appState.tempQueue.forEach(t => { if (t && t.id) appState.ytMixPlayedIds.add(t.id); });
+
+                const moreTracks = await fetchYouTubeMixBatch(seedTrack, targetCount, appState.ytMixPlayedIds);
+                if (moreTracks.length > 0) {
+                    moreTracks.forEach(t => {
+                        appState.ytMixPlayedIds.add(t.id);
+                        appState.tempQueue.push(t);
+                        if (Array.isArray(appState.activePlaybackPlaylist)) {
+                            appState.activePlaybackPlaylist.push({
+                                id: t.id,
+                                snippet: { title: t.title, channelTitle: t.channel, thumbnails: { high: { url: t.thumbnail } } },
+                                contentDetails: { duration: t.duration || '' }
+                            });
+                        }
+                    });
+                    updateQueueCountBadge();
+                    if (appState.isYouTubeMode) populateUpNext();
+                    if (appState.searchContext === 'queue') loadQueueTab(true, true);
+                    showToast(`יובאו ${moreTracks.length} שירים נוספים למיקס יוטיוב בתור!`);
+                } else if (!silent) {
+                    showToast('לא נמצאו שירים נוספים להוספה למיקס כרגע');
+                }
+                return moreTracks.length;
+            } catch (err) {
+                console.error("YouTube Mix Refill Error:", err);
+                return 0;
+            } finally {
+                ytMixRefilling = false;
+            }
+        }
+
+        async function startYouTubeAlgorithmMix() {
+            const vidId = appState.currentVideoId;
+            if (!vidId) return showToast("אין סרטון מתנגן כרגע");
+            if (ytMixLoading) return;
+            ytMixLoading = true;
+
+            const mixBtn = document.getElementById('watchYtMixBtn');
+            const mixIcon = document.getElementById('watchYtMixIcon');
+            const mixLabel = document.getElementById('watchYtMixLabel');
+            if (mixIcon) mixIcon.className = 'fas fa-spinner fa-spin text-red-500';
+            if (mixLabel) mixLabel.textContent = 'טוען מיקס 50...';
+            if (mixBtn) mixBtn.disabled = true;
+
+            const curDetails = appState.currentVideoDetails || {};
+            const curTitle = (curDetails.title || document.getElementById('fullTitle')?.innerText || '').trim();
+            const curChannel = (curDetails.channel || document.getElementById('modalChannelTitle')?.innerText || '').trim();
+            const curChannelId = curDetails.channelId || videoChannelMap[vidId]?.channelId || '';
+
+            try {
+                const mixTracks = await fetchYouTubeMixBatch({
+                    id: vidId,
+                    title: curTitle,
+                    channel: curChannel,
+                    channelId: curChannelId
+                }, 50, new Set([vidId]));
+
+                if (mixTracks.length === 0) {
+                    showToast("לא נמצאו שירים למיקס עבור סרטון זה (בדוק חיבור או מפתח YouTube API)");
+                    return;
+                }
+
+                appState.ytMixActive = true;
+                appState.ytMixPlayedIds = new Set([vidId, ...mixTracks.map(t => t.id)]);
+                appState.tempQueue = mixTracks;
+                appState.activePlaybackPlaylist = [
+                    {
+                        id: vidId,
+                        snippet: { title: curTitle, channelTitle: curChannel, thumbnails: { high: { url: curDetails.thumbnail || `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg` } } },
+                        contentDetails: { duration: curDetails.duration || '' }
+                    },
+                    ...appState.tempQueue.map(t => ({
+                        id: t.id,
+                        snippet: { title: t.title, channelTitle: t.channel, thumbnails: { high: { url: t.thumbnail } } },
+                        contentDetails: { duration: t.duration || '' }
+                    }))
+                ];
+
+                // הצגת המיקס גם בלשונית "תור השמעה" (ברקע בלי למזער את הנגן) וגם בסרגל "הבאים בתור"
+                updateQueueCountBadge();
+                loadQueueTab(true, true);
+                if (!appState.isYouTubeMode) {
+                    toggleYouTubeMode();
+                } else {
+                    populateUpNext();
+                }
+                showToast(`נטען מיקס יוטיוב עם ${appState.tempQueue.length} שירים לתור ההשמעה! בסיום ייובאו 50 נוספים אוטומטית.`);
+            } catch (err) {
+                console.error("YouTube Mix Error:", err);
+                showToast("שגיאה בטעינת מיקס יוטיוב");
+            } finally {
+                ytMixLoading = false;
+                if (mixIcon) mixIcon.className = 'fas fa-compact-disc text-red-500';
+                if (mixLabel) mixLabel.textContent = 'מיקס יוטיוב (50)';
+                if (mixBtn) mixBtn.disabled = false;
+            }
+        }
+
         // כפתור תצוגת תור: הווידאו מצומצם ל-70% מרוחב החלון וב-30% הנותרים מוצגים הסרטונים הבאים בתור
         function toggleYouTubeMode() {
             appState.isYouTubeMode = !appState.isYouTubeMode;
@@ -7640,7 +8184,7 @@
                 return true;
             });
 
-            upcoming.slice(0, 40).forEach((item, index) => {
+            upcoming.slice(0, 50).forEach((item, index) => {
                 const isFromQueue = index < appState.tempQueue.length;
                 const badge = isFromQueue ? `<span class="text-[9px] bg-green-600 text-white px-1.5 py-0.5 rounded ml-1">בתור</span>` : '';
                 
@@ -7743,7 +8287,11 @@
             if (newKey.includes("•") || newKey === "") {
                 newKey = localStorage.getItem('yt_api_key') || "";
             }
-            if (newGeminiKey.includes("•") || newGeminiKey === "") {
+            const geminiInputEl = document.getElementById('geminiApiKeyInput');
+            const geminiExplicitlyCleared = geminiInputEl && geminiInputEl.dataset.cleared === 'true';
+            if (geminiExplicitlyCleared) {
+                newGeminiKey = "";
+            } else if (newGeminiKey.includes("•") || newGeminiKey === "") {
                 newGeminiKey = localStorage.getItem('yt_gemini_api_key') || "";
             }
 
@@ -7776,6 +8324,7 @@
             
             applyTheme(newTheme);
             applyDefaultDownloadQualityToUI();
+            updateAiFeaturesVisibility();
             
             document.getElementById('configModal').style.display = 'none';
             
@@ -7836,9 +8385,13 @@
             updateUnwatchedOnlyBtnUI();
             DownloadHistoryManager.updateBadge();
 
+            appState.geminiApiKey = savedGeminiKey || "";
+            updateAiFeaturesVisibility();
+
             if(savedKey || savedNoApiMode) { 
                 appState.apiKey = savedKey || ""; 
-                appState.geminiApiKey = savedGeminiKey;
+                appState.geminiApiKey = savedGeminiKey || "";
+                updateAiFeaturesVisibility();
                 appState.clientId = savedClient;
                 if (appState.clientId) initAuth();
                 const initialHashState = parseStateFromUrlHash();
@@ -8924,6 +9477,418 @@
             }
         }
 
+        // המרת פריסת מקלדת אוטומטית (אנגלית <-> עברית) בחיפוש
+        const EN_TO_HE_KEYMAP = {
+            q: '/', w: "'", e: 'ק', r: 'ר', t: 'א', y: 'ט', u: 'ו', i: 'ן', o: 'ם', p: 'פ',
+            a: 'ש', s: 'ד', d: 'ג', f: 'כ', g: 'ע', h: 'י', j: 'ח', k: 'ל', l: 'ך', ';': 'ף', "'": ',',
+            z: 'ז', x: 'ס', c: 'ב', v: 'ה', b: 'נ', n: 'מ', m: 'צ', ',': 'ת', '.': 'ץ', '/': '.'
+        };
+        const HE_TO_EN_KEYMAP = {
+            'ק': 'e', 'ר': 'r', 'א': 't', 'ט': 'y', 'ו': 'u', 'ן': 'i', 'ם': 'o', 'פ': 'p',
+            'ש': 'a', 'ד': 's', 'ג': 'd', 'כ': 'f', 'ע': 'g', 'י': 'h', 'ח': 'j', 'ל': 'k', 'ך': 'l', 'ף': ';',
+            'ז': 'z', 'ס': 'x', 'ב': 'c', 'ה': 'v', 'נ': 'b', 'מ': 'n', 'צ': 'm', 'ת': ',', 'ץ': '.'
+        };
+        const COMMON_EN_BIGRAMS = new Set([
+            'th','he','in','er','an','re','on','at','en','nd','ti','es','or','te','of','ed','is','it','al','ar',
+            'st','to','nt','ng','se','ha','as','ou','io','le','ve','co','me','de','hi','ri','ro','ic','ne','ea',
+            'ra','ce','li','ch','ll','be','ma','si','om','ur','sh','el','la','ee','oo','ai','ay','ey','oy','pr',
+            'tr','br','fr','gr','cr','dr','pl','cl','bl','fl','sl','sp','sk','sm','sn','sw','wh','ck','gh','ph',
+            'qu','ly','ty','ry','my','by','yo','ow','aw','ew','ie','ei','ue','ui','oa','oe'
+        ]);
+        const COMMON_HE_BIGRAMS = new Set([
+            'ים','ות','של','את','על','אל','לא','כי','הא','המ','הת','מה','מי','זה','זו','או','אם','גם','רק',
+            'כל','לי','לו','לה','לך','בו','בה','בי','בן','בת','עם','עד','אח','חד','שי','יר','רי','רו','רא','רה',
+            'למ','לש','לת','מא','מו','מש','מת','ני','נו','נה','עו','עש','פי','פו','קו','קי','קר','שו','שר','שמ',
+            'תו','תי','תמ','בר','בא','גד','די','דו','הי','הו','ומ','וה','ול','וב','וכ','וש','זמ','חו','חי','טע',
+            'יו','יי','יס','כא','כו','כנ','נס','ספ'
+        ]);
+
+        function mapKeyboardChars(str, table) {
+            let out = '';
+            for (const ch of str) {
+                const lower = ch.toLowerCase();
+                out += Object.prototype.hasOwnProperty.call(table, lower) ? table[lower] : ch;
+            }
+            return out;
+        }
+
+        function hasIllegalHebrewFinals(heStr) {
+            const words = heStr.split(/\s+/).filter(Boolean);
+            for (const w of words) {
+                const clean = w.replace(/[^\u0590-\u05FF]/g, '');
+                if (!clean) continue;
+                if (clean.length === 1 && /[ךםןףץ]/.test(clean)) return true;
+                if (clean.length > 1 && /[ךםןףץ]/.test(clean.slice(0, -1))) return true;
+            }
+            return false;
+        }
+
+        const RARE_EN_BIGRAMS = new Set([
+            'hh','hg','gc','cf','fv','gv','hv','jv','kv','nv','pv','rv','sv','tv','zv','cv','bv','dv',
+            'zh','kh','rh','dh','fh','jh','mh','nh','vh','xh','bg','cg','dg','fg','jg','kg','mg','pg',
+            'tg','vg','wg','xg','zg','bk','ckh','dk','fk','gk','hk','jk','kk','mk','pk','tk','vk','zk',
+            'uk','uh','ih','eh','ah','vh','vq','vx','vz','jx','jz','qx','qz','wx','wz','xz','zx','drh','hrh'
+        ]);
+
+        function scoreEnglishWord(word) {
+            const w = word.toLowerCase().replace(/[^a-z]/g, '');
+            if (!w) return 0;
+            if (w.length === 1) return (w === 'a' || w === 'i') ? 1 : -1;
+            const vowels = (w.match(/[aeiouy]/g) || []).length;
+            let score = 0;
+            if (vowels === 0) score -= 4.5;
+            else if (vowels / w.length >= 0.25 && vowels / w.length <= 0.65) score += 1.2;
+            if (/[^aeiouy]{4,}/.test(w)) score -= 3.5;
+            if (/^[bcdfghjklmnpqrstvwxz]{3}/.test(w) && !/^(str|spr|scr|spl|sch|shr|thr|chr|phr)/.test(w)) score -= 2.5;
+            if (/[^cstpgw]h$/.test(w) && w.length >= 3) score -= 1.5;
+            for (let i = 0; i < w.length - 1; i++) {
+                const bg = w.slice(i, i + 2);
+                if (COMMON_EN_BIGRAMS.has(bg)) score += 1.2;
+                if (RARE_EN_BIGRAMS.has(bg)) score -= 1.8;
+            }
+            return score;
+        }
+
+        function scoreHebrewWord(word) {
+            const w = word.replace(/[^\u0590-\u05FF]/g, '');
+            if (!w) return 0;
+            if (hasIllegalHebrewFinals(w)) return -10;
+            let score = 1;
+            for (let i = 0; i < w.length - 1; i++) {
+                if (COMMON_HE_BIGRAMS.has(w.slice(i, i + 2))) score += 1.5;
+            }
+            return score;
+        }
+
+        function autoFixKeyboardLayoutQuery(rawQuery) {
+            const q = String(rawQuery || '').trim();
+            if (!q || q.length < 2) return null;
+            if (/https?:\/\/|youtu\.be|youtube\.com|www\./i.test(q)) return null;
+            if (/^[a-zA-Z0-9_-]{11}$/.test(q)) return null;
+
+            const hasEn = /[a-zA-Z]/.test(q);
+            const hasHe = /[\u0590-\u05FF]/.test(q);
+            if (hasEn && hasHe) return null;
+
+            // מקרה 1: הוקלד באנגלית במקום עברית
+            if (hasEn && !hasHe) {
+                const tokens = q.split(/\s+/).filter(t => /[a-zA-Z,;'./]/.test(t));
+                if (!tokens.length) return null;
+
+                const hasEmbeddedHePunct = tokens.some(t => /[a-zA-Z][,;/']|[,;/'][a-zA-Z]/.test(t) && !/^[a-zA-Z]+['’](s|t|m|re|ve|ll|d)$/i.test(t));
+                const converted = mapKeyboardChars(q, EN_TO_HE_KEYMAP);
+                const convertedHasIllegalFinals = hasIllegalHebrewFinals(converted);
+
+                if (convertedHasIllegalFinals && !hasEmbeddedHePunct) return null;
+
+                const enWords = tokens.filter(t => /[a-zA-Z]/.test(t));
+                let enTotal = 0;
+                let heTotal = 0;
+                let zeroVowelWords = 0;
+                for (const t of enWords) {
+                    const alphaOnly = t.replace(/[^a-zA-Z]/g, '');
+                    if (alphaOnly.length >= 2 && !/[aeiouy]/i.test(alphaOnly)) zeroVowelWords++;
+                    enTotal += scoreEnglishWord(t);
+                    heTotal += scoreHebrewWord(mapKeyboardChars(t, EN_TO_HE_KEYMAP));
+                }
+
+                const avgEn = enTotal / Math.max(1, enWords.length);
+                const avgHe = heTotal / Math.max(1, enWords.length);
+
+                if (hasEmbeddedHePunct && !convertedHasIllegalFinals) {
+                    return { converted, direction: 'en2he' };
+                }
+                if (!convertedHasIllegalFinals && (zeroVowelWords >= Math.ceil(enWords.length * 0.5) || (avgEn < 0.8 && avgHe >= 1.0) || (avgEn < 1.8 && avgHe > avgEn + 0.6))) {
+                    return { converted, direction: 'en2he' };
+                }
+                return null;
+            }
+
+            // מקרה 2: הוקלד בעברית במקום אנגלית
+            if (hasHe && !hasEn) {
+                const tokens = q.split(/\s+/).filter(t => /[\u0590-\u05FF]/.test(t));
+                if (!tokens.length) return null;
+
+                const illegalHe = hasIllegalHebrewFinals(q);
+                const converted = mapKeyboardChars(q, HE_TO_EN_KEYMAP);
+                if (!/[a-zA-Z]{2,}/.test(converted)) return null;
+
+                let enTotal = 0;
+                let heTotal = 0;
+                for (const t of tokens) {
+                    heTotal += scoreHebrewWord(t);
+                    enTotal += scoreEnglishWord(mapKeyboardChars(t, HE_TO_EN_KEYMAP));
+                }
+                const avgEn = enTotal / Math.max(1, tokens.length);
+                const avgHe = heTotal / Math.max(1, tokens.length);
+
+                if (illegalHe && avgEn >= 1.2) {
+                    return { converted, direction: 'he2en' };
+                }
+                if (avgHe < 1.2 && avgEn >= 3.2) {
+                    return { converted, direction: 'he2en' };
+                }
+                return null;
+            }
+            return null;
+        }
+
+        function clearGeminiApiKeyInput() {
+            const inp = document.getElementById('geminiApiKeyInput');
+            if (!inp) return;
+            inp.value = '';
+            inp.dataset.cleared = 'true';
+            showToast('מפתח Gemini נוקה — לחץ על "שמור והפעל" להסתרת פונקציות ה-AI');
+        }
+
+        function updateAiFeaturesVisibility() {
+            const hasKey = Boolean((appState.geminiApiKey || '').trim());
+            document.querySelectorAll('.ai-feature-only').forEach(el => {
+                if (hasKey) {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                }
+            });
+            const badge = document.getElementById('videoAiModelBadge');
+            if (badge) badge.textContent = 'Gemini 3.5 Flash Lite';
+            if (!hasKey) {
+                const igWin = document.getElementById('igBotWindow');
+                if (igWin) {
+                    igWin.classList.add('hidden');
+                    igWin.classList.remove('flex');
+                }
+                const vPanel = document.getElementById('videoAiPanel');
+                if (vPanel) vPanel.classList.add('hidden');
+            }
+        }
+
+        // === הסבר על הוידאו ושאלות באמצעות Gemini 3.5 Flash Lite ===
+        let videoAiConversation = [];
+        let videoAiLoadedForId = null;
+        let videoAiBusy = false;
+
+        function resetVideoAiPanel() {
+            videoAiConversation = [];
+            videoAiLoadedForId = null;
+            videoAiBusy = false;
+            const panel = document.getElementById('videoAiPanel');
+            const msgs = document.getElementById('videoAiMessages');
+            if (panel) panel.classList.add('hidden');
+            if (msgs) msgs.innerHTML = '';
+        }
+
+        function closeVideoAiPanel() {
+            const panel = document.getElementById('videoAiPanel');
+            if (panel) panel.classList.add('hidden');
+        }
+
+        function toggleVideoAiPanel() {
+            if (!(appState.geminiApiKey || '').trim()) {
+                return showToast('נא להזין Gemini API Key בהגדרות כדי להשתמש בהסבר AI');
+            }
+            const panel = document.getElementById('videoAiPanel');
+            if (!panel) return;
+            const willOpen = panel.classList.contains('hidden');
+            if (!willOpen) {
+                panel.classList.add('hidden');
+                return;
+            }
+            panel.classList.remove('hidden');
+            if (videoAiLoadedForId !== appState.currentVideoId || videoAiConversation.length === 0) {
+                explainCurrentVideoWithGemini(false);
+            }
+        }
+
+        function formatVideoAiHtml(rawText) {
+            const safe = escapeHtml(String(rawText || '').trim());
+            return safe
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+        }
+
+        function appendVideoAiMessage(role, text, isLoading = false) {
+            const msgs = document.getElementById('videoAiMessages');
+            if (!msgs) return null;
+            const wrap = document.createElement('div');
+            if (role === 'user') {
+                wrap.className = 'self-end max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-tl-none bg-purple-600 text-white shadow-sm leading-relaxed';
+                wrap.innerHTML = formatVideoAiHtml(text);
+            } else {
+                wrap.className = 'self-start max-w-[92%] px-3.5 py-2.5 rounded-2xl rounded-tr-none border shadow-sm leading-relaxed' + (isLoading ? ' animate-pulse opacity-80' : '');
+                wrap.style.backgroundColor = 'var(--bg-card)';
+                wrap.style.borderColor = 'var(--border-color)';
+                wrap.style.color = 'var(--text-primary)';
+                wrap.innerHTML = isLoading
+                    ? '<i class="fas fa-spinner fa-spin text-purple-400 ml-1.5"></i> ' + escapeHtml(text)
+                    : formatVideoAiHtml(text);
+            }
+            msgs.appendChild(wrap);
+            msgs.scrollTop = msgs.scrollHeight;
+            return wrap;
+        }
+
+        function buildVideoAiContextText() {
+            const det = appState.currentVideoDetails || {};
+            const title = det.title || document.getElementById('fullTitle')?.innerText || '';
+            const channel = det.channel || document.getElementById('modalChannelTitle')?.innerText || '';
+            const desc = (document.getElementById('modalDesc')?.innerText || '').trim().slice(0, 2500);
+            const ytUrl = appState.currentVideoId ? `https://www.youtube.com/watch?v=${appState.currentVideoId}` : '';
+            return `כותרת הסרטון: ${title}\nערוץ: ${channel}\nקישור: ${ytUrl}${desc ? `\nתיאור הסרטון:\n${desc}` : ''}`;
+        }
+
+        async function callGemini35FlashLite(contentsPayload) {
+            const apiKey = (appState.geminiApiKey || '').trim();
+            if (!apiKey) throw new Error('חסר Gemini API Key');
+            const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+            const body = {
+                systemInstruction: {
+                    parts: [{
+                        text: 'אתה עוזר חכם וברור בעברית להסברת סרטוני יוטיוב ומענה על שאלות הצופה. ענה תמיד בעברית טבעית, ברורה, תמציתית ומדויקת, בלי להמציא פרטים שלא מופיעים בסרטון או בתיאורו.'
+                    }]
+                },
+                contents: contentsPayload
+            };
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const msg = data?.error?.message || `HTTP ${res.status}`;
+                throw new Error(msg);
+            }
+            const reply = (data?.candidates?.[0]?.content?.parts || [])
+                .map(p => p.text || '')
+                .join('')
+                .trim();
+            if (!reply) throw new Error('לא התקבלה תשובה מהמודל');
+            return reply;
+        }
+
+        async function explainCurrentVideoWithGemini(forceReset = false) {
+            if (!appState.currentVideoId || videoAiBusy) return;
+            if (!(appState.geminiApiKey || '').trim()) return;
+            const panel = document.getElementById('videoAiPanel');
+            if (panel) panel.classList.remove('hidden');
+
+            if (forceReset || videoAiLoadedForId !== appState.currentVideoId) {
+                videoAiConversation = [];
+                const msgs = document.getElementById('videoAiMessages');
+                if (msgs) msgs.innerHTML = '';
+            }
+            videoAiLoadedForId = appState.currentVideoId;
+            videoAiBusy = true;
+
+            const loadingBubble = appendVideoAiMessage('model', 'מנתח את הסרטון באמצעות Gemini 3.5 Flash Lite...', true);
+            const ytUrl = `https://www.youtube.com/watch?v=${appState.currentVideoId}`;
+            const ctxText = buildVideoAiContextText();
+            const explainPrompt = `הסבר לי בקצרה ובעברית ברורה על מה הסרטון הזה, מה הנושא המרכזי שלו ומה הנקודות העיקריות שבו.\n\nפרטי הסרטון:\n${ctxText}`;
+
+            const turnWithVideo = {
+                role: 'user',
+                parts: [
+                    { fileData: { fileUri: ytUrl } },
+                    { text: explainPrompt }
+                ]
+            };
+            const turnTextOnly = {
+                role: 'user',
+                parts: [{ text: explainPrompt }]
+            };
+
+            try {
+                let answer = '';
+                let usedTurn = turnWithVideo;
+                try {
+                    answer = await callGemini35FlashLite([turnWithVideo]);
+                } catch (videoUriErr) {
+                    usedTurn = turnTextOnly;
+                    answer = await callGemini35FlashLite([turnTextOnly]);
+                }
+                videoAiConversation = [
+                    usedTurn,
+                    { role: 'model', parts: [{ text: answer }] }
+                ];
+                if (loadingBubble) loadingBubble.remove();
+                appendVideoAiMessage('model', answer);
+            } catch (err) {
+                if (loadingBubble) loadingBubble.remove();
+                appendVideoAiMessage('model', `לא ניתן היה להפיק הסבר כרגע: ${err.message || 'שגיאת תקשורת'}`);
+            } finally {
+                videoAiBusy = false;
+            }
+        }
+
+        function askVideoAiQuickPrompt(questionText) {
+            const inp = document.getElementById('videoAiInput');
+            if (inp) inp.value = questionText;
+            sendVideoAiQuestion();
+        }
+
+        async function sendVideoAiQuestion() {
+            if (!appState.currentVideoId || videoAiBusy) return;
+            const inp = document.getElementById('videoAiInput');
+            const question = (inp ? inp.value : '').trim();
+            if (!question) return;
+            if (inp) inp.value = '';
+
+            if (videoAiLoadedForId !== appState.currentVideoId) {
+                videoAiConversation = [];
+                videoAiLoadedForId = appState.currentVideoId;
+            }
+
+            appendVideoAiMessage('user', question);
+            const loadingBubble = appendVideoAiMessage('model', 'חושב על תשובה...', true);
+            videoAiBusy = true;
+
+            const ytUrl = `https://www.youtube.com/watch?v=${appState.currentVideoId}`;
+            const ctxText = buildVideoAiContextText();
+            const isFirstTurn = videoAiConversation.length === 0;
+
+            const userTurnWithVideo = isFirstTurn
+                ? { role: 'user', parts: [{ fileData: { fileUri: ytUrl } }, { text: `פרטי הסרטון:\n${ctxText}\n\nשאלת המשתמש: ${question}` }] }
+                : { role: 'user', parts: [{ text: question }] };
+            const userTurnTextOnly = isFirstTurn
+                ? { role: 'user', parts: [{ text: `פרטי הסרטון:\n${ctxText}\n\nשאלת המשתמש: ${question}` }] }
+                : { role: 'user', parts: [{ text: question }] };
+
+            try {
+                let answer = '';
+                let acceptedTurn = userTurnWithVideo;
+                try {
+                    answer = await callGemini35FlashLite([...videoAiConversation, userTurnWithVideo]);
+                } catch (err1) {
+                    if (isFirstTurn) {
+                        acceptedTurn = userTurnTextOnly;
+                        answer = await callGemini35FlashLite([userTurnTextOnly]);
+                    } else {
+                        const cleanHistory = videoAiConversation.map((m, idx) => {
+                            if (idx === 0 && m.role === 'user') {
+                                return { role: 'user', parts: [{ text: `פרטי הסרטון:\n${ctxText}` }] };
+                            }
+                            return m;
+                        });
+                        answer = await callGemini35FlashLite([...cleanHistory, userTurnTextOnly]);
+                        videoAiConversation = cleanHistory;
+                        acceptedTurn = userTurnTextOnly;
+                    }
+                }
+                videoAiConversation.push(acceptedTurn, { role: 'model', parts: [{ text: answer }] });
+                if (loadingBubble) loadingBubble.remove();
+                appendVideoAiMessage('model', answer);
+            } catch (err) {
+                if (loadingBubble) loadingBubble.remove();
+                appendVideoAiMessage('model', `שגיאה בקבלת תשובה: ${err.message || 'שגיאת תקשורת'}`);
+            } finally {
+                videoAiBusy = false;
+            }
+        }
+
         async function performSearch(loadMore, isHistoryNav = false) {
             let query = loadMore ? appState.query : document.getElementById('searchInput').value.trim();
             const rawOrder = document.getElementById('searchOrder')?.value || 'relevance';
@@ -8989,6 +9954,17 @@
                         type = 'channel';
                         document.getElementById('searchType').value = 'channel';
                     }
+                }
+            }
+
+            if (!loadMore && !isHistoryNav && query && !(listMatch || videoMatch || channelMatch)) {
+                const layoutFix = autoFixKeyboardLayoutQuery(query);
+                if (layoutFix && layoutFix.converted && layoutFix.converted !== query) {
+                    const originalTyped = query;
+                    query = layoutFix.converted;
+                    const searchInputEl = document.getElementById('searchInput');
+                    if (searchInputEl) searchInputEl.value = query;
+                    showToast(`הומר ממקלדת שגויה: "${originalTyped}" ← "${query}"`);
                 }
             }
 
@@ -10024,6 +11000,8 @@
             const knownChId = videoChannelMap[id]?.channelId || '';
             appState.lastKnownDurationSec = parseDurationToSeconds(duration || '') || 0;
             appState.currentVideoDetails = { id, title, thumbnail, channel, channelId: knownChId, duration, durationSeconds: appState.lastKnownDurationSec };
+            if (videoAiLoadedForId && videoAiLoadedForId !== id) resetVideoAiPanel();
+            updateAiFeaturesVisibility();
             updateLikeButtonUI(LocalLikesManager.isLiked(id, 'videos'));
 
             const modalChannelBar = document.getElementById('modalChannelBar');
