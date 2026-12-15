@@ -6559,15 +6559,19 @@
             const initialTimeSec = getCurrentPlaybackSeconds(videoId);
             savePlaybackTimeToResume(videoId, initialTimeSec, true);
 
-            // השבתה והשתקה של הנגן בחלון הרגיל בלבד (לעולם לא משתיקים את החלון הצף!)
+            // שמור על סשן השמע של הנגן הראשי פעיל בתוך מחוות הלחיצה של המשתמש כדי שכרום לא יחסום שמע במעבר לחלון צף!
             const initialVideoIdAtPipOpen = videoId;
             const initialVolume = (appState.userChangedVolume && ytPlayer && typeof ytPlayer.getVolume === 'function') ? Math.round(ytPlayer.getVolume()) : 100;
             appState.isOpeningPip = true;
-            appState.isVideoPaused = true;
+            appState.isVideoPaused = false;
             if (ytPlayer) {
                 try {
-                    if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
-                    if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                    if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(initialVolume || 100);
+                    const curMainSt = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                    if (curMainSt !== 1 && typeof ytPlayer.playVideo === 'function') {
+                        ytPlayer.playVideo();
+                    }
                 } catch (e) {}
             }
 
@@ -7073,16 +7077,21 @@
                                 return;
                             }
 
-                            if (appState.pipUsingFallbackAudio && ytPlayer && ytPlayerReady) {
+                            if (appState.pipUsingFallbackAudio && ytPlayer) {
                                 const mainData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
                                 const pipData = typeof pipYtPlayer.getVideoData === 'function' ? pipYtPlayer.getVideoData() : null;
                                 const mainVidId = mainData && mainData.video_id ? String(mainData.video_id) : '';
                                 const pipVidId = pipData && pipData.video_id ? String(pipData.video_id) : '';
                                 const adMismatch = Boolean((mainVidId && mainVidId !== videoId) || (pipVidId && pipVidId !== videoId));
 
-                                if (pState !== 1 || adMismatch) {
+                                // אם המשתמש השהה במפורש (2) או שיש פרסומת לא תואמת — עצור את השמע; בזמן טעינה קצרה (-1/3) אל תפסיק את סשן השמע אלא רק השקט זמנית!
+                                if (pState === 2 || adMismatch) {
                                     const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                                    if (mst === 1) ytPlayer.pauseVideo();
+                                    if (mst === 1 && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                                    return;
+                                }
+                                if (pState !== 1) {
+                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(0);
                                     return;
                                 }
 
@@ -7095,13 +7104,13 @@
                                     const mTime = ytPlayer.getCurrentTime() || 0;
                                     const drift = Math.abs(mTime - pTime);
                                     const nowMs = Date.now();
-                                    if (drift > 0.22 && (nowMs - lastSeekSyncMs > 700 || drift > 1.2)) {
+                                    if (drift > 0.28 && (nowMs - lastSeekSyncMs > 700 || drift > 1.2)) {
                                         lastSeekSyncMs = nowMs;
                                         ytPlayer.seekTo(pTime, true);
                                     }
                                 }
                                 const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                                if (mst !== 1) {
+                                if (mst !== 1 && typeof ytPlayer.playVideo === 'function') {
                                     ytPlayer.playVideo();
                                     sendDirectPlayToMainIframe();
                                 }
@@ -7229,10 +7238,14 @@
                             document.getElementById('fullTitle').innerText = targetV.title;
                         } catch (e) {}
 
-                        if (appState.pipUsingFallbackAudio && ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === 'function') {
+                        if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
                             try {
-                                ytPlayer.loadVideoById(String(targetV.id), 0);
-                                ytPlayer.pauseVideo();
+                                ytPlayer.loadVideoById({ videoId: String(targetV.id), startSeconds: 0 });
+                                if (!pipUserMuted) {
+                                    if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                                    if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
+                                }
                             } catch (e) {}
                         } else {
                             silenceMainPlayerForever();
@@ -7329,6 +7342,13 @@
                                 showPipOsd('⏸ מושהה');
                             } else {
                                 pipYtPlayer.playVideo();
+                                if (appState.pipUsingFallbackAudio && ytPlayer && !pipUserMuted) {
+                                    try {
+                                        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                                        if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
+                                    } catch (e2) {}
+                                }
                                 updatePipPlayPauseUI(true);
                                 showPipOsd('▶ מנגן');
                             }
@@ -7753,23 +7773,7 @@
 
             const seenIds = new Set(excludeIds);
             seenIds.add(vidId);
-            const mixTracks = [];
-            const addTrack = (item) => {
-                if (!item || !item.id || seenIds.has(item.id) || mixTracks.length >= targetCount) return;
-                seenIds.add(item.id);
-                mixTracks.push({
-                    id: item.id,
-                    title: item.title || 'שיר ממיקס יוטיוב',
-                    thumbnail: item.thumbnail || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
-                    channel: item.channel || '',
-                    duration: item.duration || ''
-                });
-            };
-
             const apiKey = (appState.apiKey || '').trim();
-            const curTitle = (seedTrack.title || '').trim();
-            const curChannel = (seedTrack.channel || '').trim();
-            const curChannelId = seedTrack.channelId || videoChannelMap[vidId]?.channelId || '';
 
             const fetchJsonTimeout = async (url, timeoutMs = 4500) => {
                 const ctrl = new AbortController();
@@ -7785,150 +7789,298 @@
                 }
             };
 
-            // שלב 1: בקשה ישירה מ-YouTube Data API לפלייליסט המיקס האלגוריתמי (RD<videoId>)
+            const hasHebrew = (s) => /[\u0590-\u05FF]/.test(String(s || ''));
+            const normalizeStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\u0590-\u05FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
+            const isBadTitle = (t) => !t || t === 'Deleted video' || t === 'Private video' || /\b#shorts\b/i.test(t);
+
+            // שלב 0: שליפת מטא-דאטה מדויקת של הסרטון הנוכחי (קטגוריה, תגיות סגנון, שפה, ערוץ ומשך)
+            let seedTitle = (seedTrack.title || '').trim();
+            let seedChannel = (seedTrack.channel || '').trim();
+            let seedChannelId = seedTrack.channelId || videoChannelMap[vidId]?.channelId || '';
+            let seedTags = [];
+            let seedCategoryId = '10';
+            let seedDurationSec = parseDurationToSeconds(seedTrack.duration || '') || 0;
+
             if (apiKey) {
-                let nextPage = '';
-                for (let page = 0; page < 2 && mixTracks.length < targetCount; page++) {
-                    const pageParam = nextPage ? `&pageToken=${encodeURIComponent(nextPage)}` : '';
-                    const rdUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent('RD' + vidId)}&maxResults=50${pageParam}&key=${encodeURIComponent(apiKey)}`;
-                    const rdData = await fetchJsonTimeout(rdUrl, 5000);
-                    if (!rdData || !Array.isArray(rdData.items) || rdData.items.length === 0) break;
-                    for (const it of rdData.items) {
-                        const id = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
-                        if (!id) continue;
-                        addTrack({
-                            id,
-                            title: it.snippet?.title || '',
-                            thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
-                            channel: it.snippet?.videoOwnerChannelTitle || it.snippet?.channelTitle || ''
-                        });
-                    }
-                    nextPage = rdData.nextPageToken || '';
-                    if (!nextPage) break;
+                const metaUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${encodeURIComponent(vidId)}&key=${encodeURIComponent(apiKey)}`;
+                const metaData = await fetchJsonTimeout(metaUrl, 4000);
+                const vItem = metaData?.items?.[0];
+                if (vItem) {
+                    seedTitle = vItem.snippet?.title || seedTitle;
+                    seedChannel = vItem.snippet?.channelTitle || seedChannel;
+                    seedChannelId = vItem.snippet?.channelId || seedChannelId;
+                    seedTags = Array.isArray(vItem.snippet?.tags) ? vItem.snippet.tags : [];
+                    seedCategoryId = vItem.snippet?.categoryId || '10';
+                    seedDurationSec = parseDurationToSeconds(vItem.contentDetails?.duration || '') || seedDurationSec;
                 }
             }
 
-            // שלב 2: משיכת המיקס האלגוריתמי (RD / Related) דרך שרתי המראה במידת הצורך
-            if (mixTracks.length < targetCount) {
-                const mirrorUrls = [
+            const cleanArtist = seedChannel
+                .replace(/\s*[-–—]\s*Topic$/i, '')
+                .replace(/\s*[-–—]\s*נושא$/i, '')
+                .replace(/\bOfficial\b/gi, '')
+                .replace(/\bMusic\b/gi, '')
+                .replace(/\bChannel\b/gi, '')
+                .trim();
+
+            const seedIsHebrew = hasHebrew(seedTitle) || hasHebrew(seedChannel) || seedTags.some(hasHebrew);
+            const seedIsMusic = seedCategoryId === '10' || /official|music|song|cover|audio|lyrics|medley|שיר|קליפ|מחרוזת|אלבום|ניגון|סינגל|מילים/i.test(seedTitle + ' ' + seedTags.join(' '));
+            const seedIsLongForm = seedDurationSec >= 900; // 15+ דקות (כגון סט/מחרוזת/שיעור ארוך)
+
+            // הפקת מילות מפתח ייחודיות מהכותרת ומהתגיות של הסרטון הנוכחי לניקוד רלוונטיות הדוק
+            const stopWords = new Set(['official', 'video', 'music', 'audio', 'lyric', 'lyrics', 'hd', '4k', 'new', 'song', 'full', 'live', 'feat', 'ft', 'the', 'and', 'for', 'with', 'from', 'שיר', 'חדש', 'קליפ', 'רשמי', 'מילים', 'מתוך', 'החדש', 'של', 'את', 'על', 'עם']);
+            const extractKeywords = (txt) => normalizeStr(txt).split(' ').filter(w => w.length >= 2 && !stopWords.has(w));
+            const artistTokens = new Set(extractKeywords(cleanArtist));
+            const titleTokens = new Set(extractKeywords(seedTitle));
+            const tagTokens = new Set(seedTags.slice(0, 15).flatMap(extractKeywords));
+
+            const exactMixTracks = [];
+            const addExactTrack = (item) => {
+                if (!item || !item.id || seenIds.has(item.id) || isBadTitle(item.title)) return false;
+                seenIds.add(item.id);
+                exactMixTracks.push({
+                    id: item.id,
+                    title: item.title,
+                    thumbnail: item.thumbnail || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+                    channel: item.channel || '',
+                    channelId: item.channelId || '',
+                    duration: item.duration || ''
+                });
+                return true;
+            };
+
+            // שלב 1: בקשה ישירה מ-YouTube API למיקס האלגוריתמי האמיתי של יוטיוב (RD<id> ו-RDAMVM<id>)
+            if (apiKey) {
+                for (const mixPrefix of ['RD', 'RDAMVM']) {
+                    if (exactMixTracks.length >= targetCount) break;
+                    let nextPage = '';
+                    for (let page = 0; page < 2 && exactMixTracks.length < targetCount; page++) {
+                        const pageParam = nextPage ? `&pageToken=${encodeURIComponent(nextPage)}` : '';
+                        const rdUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(mixPrefix + vidId)}&maxResults=50${pageParam}&key=${encodeURIComponent(apiKey)}`;
+                        const rdData = await fetchJsonTimeout(rdUrl, 4000);
+                        if (!rdData || !Array.isArray(rdData.items) || rdData.items.length === 0) break;
+                        for (const it of rdData.items) {
+                            const id = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+                            if (!id) continue;
+                            addExactTrack({
+                                id,
+                                title: it.snippet?.title || '',
+                                thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+                                channel: it.snippet?.videoOwnerChannelTitle || it.snippet?.channelTitle || '',
+                                channelId: it.snippet?.videoOwnerChannelId || it.snippet?.channelId || ''
+                            });
+                        }
+                        nextPage = rdData.nextPageToken || '';
+                        if (!nextPage) break;
+                    }
+                }
+            }
+
+            // שלב 2: בקשה מקבילית מהירה לשרתי מראה (Invidious RD mix + Piped relatedStreams — ההצעות האמיתיות של יוטיוב!)
+            if (exactMixTracks.length < targetCount) {
+                const mirrorJobs = [
                     { type: 'invidious_mix', url: `https://inv.nadeko.net/api/v1/mixes/${encodeURIComponent('RD' + vidId)}` },
                     { type: 'invidious_mix', url: `https://yewtu.be/api/v1/mixes/${encodeURIComponent('RD' + vidId)}` },
+                    { type: 'invidious_vid', url: `https://inv.nadeko.net/api/v1/videos/${encodeURIComponent(vidId)}` },
                     { type: 'piped_stream', url: `https://pipedapi.kavin.rocks/streams/${encodeURIComponent(vidId)}` },
                     { type: 'piped_stream', url: `https://api.piped.private.coffee/streams/${encodeURIComponent(vidId)}` }
                 ];
-                for (const src of mirrorUrls) {
-                    if (mixTracks.length >= targetCount) break;
-                    const data = await fetchJsonTimeout(src.url, 2500);
-                    if (!data) continue;
-                    if (src.type === 'invidious_mix' && Array.isArray(data.videos)) {
+                const settled = await Promise.allSettled(mirrorJobs.map(j => fetchJsonTimeout(j.url, 2200).then(data => ({ type: j.type, data }))));
+                for (const s of settled) {
+                    if (exactMixTracks.length >= targetCount) break;
+                    if (s.status !== 'fulfilled' || !s.value || !s.value.data) continue;
+                    const { type, data } = s.value;
+                    if (type === 'invidious_mix' && Array.isArray(data.videos)) {
                         for (const v of data.videos) {
-                            if (!v.videoId) continue;
-                            addTrack({
-                                id: v.videoId,
-                                title: v.title || '',
-                                thumbnail: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
-                                channel: v.author || ''
-                            });
+                            if (v.videoId) addExactTrack({ id: v.videoId, title: v.title || '', channel: v.author || '', channelId: v.authorId || '' });
                         }
-                    } else if (src.type === 'piped_stream' && Array.isArray(data.relatedStreams)) {
+                    } else if (type === 'invidious_vid' && Array.isArray(data.recommendedVideos)) {
+                        for (const v of data.recommendedVideos) {
+                            if (v.videoId) addExactTrack({ id: v.videoId, title: v.title || '', channel: v.author || '', channelId: v.authorId || '' });
+                        }
+                    } else if (type === 'piped_stream' && Array.isArray(data.relatedStreams)) {
                         for (const r of data.relatedStreams) {
                             const m = String(r.url || '').match(/v=([a-zA-Z0-9_-]{11})/);
-                            if (!m) continue;
-                            addTrack({
-                                id: m[1],
-                                title: r.title || '',
-                                thumbnail: r.thumbnail || `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg`,
-                                channel: r.uploaderName || ''
-                            });
+                            if (m) addExactTrack({ id: m[1], title: r.title || '', thumbnail: r.thumbnail || '', channel: r.uploaderName || '' });
                         }
                     }
                 }
             }
 
-            // שלב 3: השלמה ל-50 שירים דרך YouTube Data API v3 (פלייליסטים משותפים + קטגוריית מוזיקה + ערוץ הזמר)
-            if (apiKey && mixTracks.length < targetCount) {
-                const cleanArtist = curChannel.replace(/\s*-\s*Topic$/i, '').replace(/\s*–\s*נושא$/i, '').trim();
-                const cleanTitle = curTitle.replace(/[\(\[\|].*?[\)\]\|]/g, ' ').replace(/\s+/g, ' ').trim();
-                const baseQuery = (cleanArtist && cleanTitle.toLowerCase().includes(cleanArtist.toLowerCase()))
-                    ? cleanTitle
-                    : `${cleanArtist} ${cleanTitle}`.trim();
+            // שלב 3: בניית המלצות הדוקות וממוקדות סגנון דרך YouTube Data API (בלי פלייליסטים אקראיים לא קשורים!)
+            if (apiKey && exactMixTracks.length < targetCount) {
+                const candidateMap = new Map();
+                const pushCandidate = (item, sourceWeight, bucket) => {
+                    if (!item || !item.id || seenIds.has(item.id) || isBadTitle(item.title)) return;
+                    const existing = candidateMap.get(item.id);
+                    if (existing) {
+                        existing.score += sourceWeight * 0.65;
+                        return;
+                    }
+                    // ניקוד רלוונטיות הדוק לסגנון, לאמן ולשפה של הסרטון הנוכחי
+                    let score = sourceWeight;
+                    const tWords = extractKeywords(item.title + ' ' + item.channel);
+                    const chNorm = normalizeStr(item.channel);
+                    const artistNorm = normalizeStr(cleanArtist);
 
-                if (baseQuery) {
-                    const plSearchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=5&q=${encodeURIComponent(baseQuery)}&key=${encodeURIComponent(apiKey)}`;
-                    const plSearch = await fetchJsonTimeout(plSearchUrl, 4500);
-                    if (plSearch && Array.isArray(plSearch.items)) {
-                        for (const pl of plSearch.items) {
-                            if (mixTracks.length >= targetCount) break;
-                            const plId = pl.id?.playlistId;
-                            if (!plId) continue;
-                            const plItemsUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(plId)}&maxResults=25&key=${encodeURIComponent(apiKey)}`;
-                            const plItems = await fetchJsonTimeout(plItemsUrl, 4000);
-                            if (plItems && Array.isArray(plItems.items)) {
-                                for (const it of plItems.items) {
-                                    const id = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
-                                    if (!id || it.snippet?.title === 'Deleted video' || it.snippet?.title === 'Private video') continue;
-                                    addTrack({
-                                        id,
-                                        title: it.snippet?.title || '',
-                                        thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
-                                        channel: it.snippet?.videoOwnerChannelTitle || it.snippet?.channelTitle || ''
-                                    });
-                                }
+                    if (seedChannelId && item.channelId && item.channelId === seedChannelId) score += 6;
+                    if (artistNorm && artistNorm.length >= 3 && (chNorm.includes(artistNorm) || normalizeStr(item.title).includes(artistNorm))) score += 5;
+
+                    let sharedTitle = 0;
+                    let sharedTags = 0;
+                    for (const w of tWords) {
+                        if (artistTokens.has(w)) score += 2.2;
+                        if (titleTokens.has(w)) sharedTitle++;
+                        if (tagTokens.has(w)) sharedTags++;
+                    }
+                    score += Math.min(4, sharedTitle * 1.4) + Math.min(4, sharedTags * 1.1);
+
+                    // התאמת שפה: אם הסרטון הנוכחי בעברית, העדף משמעותית תוצאות בעברית או של אותו אמן
+                    if (seedIsHebrew) {
+                        if (hasHebrew(item.title) || hasHebrew(item.channel)) score += 3.5;
+                        else if (!artistNorm || !chNorm.includes(artistNorm)) score -= 4.5;
+                    }
+
+                    candidateMap.set(item.id, {
+                        id: item.id,
+                        title: item.title,
+                        thumbnail: item.thumbnail || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`,
+                        channel: item.channel || '',
+                        channelId: item.channelId || '',
+                        duration: item.duration || '',
+                        bucket,
+                        score
+                    });
+                };
+
+                const langParam = seedIsHebrew ? '&relevanceLanguage=iw' : '';
+                const catParam = seedIsMusic ? '&videoCategoryId=10' : (seedCategoryId ? `&videoCategoryId=${encodeURIComponent(seedCategoryId)}` : '');
+
+                // תגיות סגנון מובילות מתוך הסרטון עצמו (למשל "מוזיקה חסידית", "ישראלי", "מזרחי", שם אלבום/זמר)
+                const meaningfulTags = seedTags
+                    .map(t => String(t || '').trim())
+                    .filter(t => t.length >= 3 && t.length <= 32 && !stopWords.has(t.toLowerCase()));
+                const primaryStyleTag = meaningfulTags.find(t => normalizeStr(t) !== normalizeStr(cleanArtist)) || '';
+                const secondaryStyleTag = meaningfulTags.find(t => t !== primaryStyleTag && normalizeStr(t) !== normalizeStr(cleanArtist)) || '';
+                const cleanTitle = seedTitle.replace(/[\(\[\|].*?[\)\]\|]/g, ' ').replace(/\s+/g, ' ').trim();
+
+                const apiJobs = [];
+
+                // 3א: שירים מובילים מאותו ערוץ/אמן (התאמה של 100% לסגנון)
+                if (seedChannelId) {
+                    apiJobs.push(
+                        fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&channelId=${encodeURIComponent(seedChannelId)}&order=viewCount&maxResults=25&key=${encodeURIComponent(apiKey)}`, 4500)
+                            .then(d => ({ bucket: 'artist', weight: 7, items: d?.items || [] }))
+                    );
+                }
+                if (cleanArtist) {
+                    apiJobs.push(
+                        fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video${catParam}${langParam}&maxResults=25&q=${encodeURIComponent(cleanArtist)}&key=${encodeURIComponent(apiKey)}`, 4500)
+                            .then(d => ({ bucket: 'artist_rel', weight: 6, items: d?.items || [] }))
+                    );
+                }
+
+                // 3ב: שירים קשורים ישירות לשם השיר + האמן / שיתופי פעולה ודואטים באותו ז'אנר
+                const titleArtistQuery = (cleanArtist && !normalizeStr(cleanTitle).includes(normalizeStr(cleanArtist)))
+                    ? `${cleanArtist} ${cleanTitle.split(' ').slice(0, 4).join(' ')}`
+                    : cleanTitle;
+                if (titleArtistQuery) {
+                    apiJobs.push(
+                        fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video${catParam}${langParam}&maxResults=25&q=${encodeURIComponent(titleArtistQuery)}&key=${encodeURIComponent(apiKey)}`, 4500)
+                            .then(d => ({ bucket: 'style_close', weight: 5.5, items: d?.items || [] }))
+                    );
+                }
+
+                // 3ג: שירים מאותו ז'אנר/תגית סגנון מדויקת של הסרטון (למשל זמרים דומים באותו סגנון)
+                if (primaryStyleTag) {
+                    const styleQ = secondaryStyleTag ? `${primaryStyleTag} ${secondaryStyleTag}` : `${primaryStyleTag} ${cleanArtist}`;
+                    apiJobs.push(
+                        fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video${catParam}${langParam}&maxResults=25&q=${encodeURIComponent(styleQ.trim())}&key=${encodeURIComponent(apiKey)}`, 4500)
+                            .then(d => ({ bucket: 'genre_peers', weight: 4.5, items: d?.items || [] }))
+                    );
+                }
+
+                const apiResults = await Promise.allSettled(apiJobs);
+                for (const res of apiResults) {
+                    if (res.status !== 'fulfilled' || !res.value) continue;
+                    const { bucket, weight, items } = res.value;
+                    for (const it of items) {
+                        const id = it.id?.videoId;
+                        if (!id) continue;
+                        pushCandidate({
+                            id,
+                            title: it.snippet?.title || '',
+                            thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+                            channel: it.snippet?.channelTitle || '',
+                            channelId: it.snippet?.channelId || ''
+                        }, weight, bucket);
+                    }
+                }
+
+                // שלב 3ד: אימות משך וקטגוריה בקריאת batch אחת — סינון Shorts (< 45 שנ') וסרטונים ארוכים מדי למוזיקה (> 18 דק')
+                const candList = Array.from(candidateMap.values()).sort((a, b) => b.score - a.score).slice(0, 80);
+                if (candList.length > 0) {
+                    const chunkIds = candList.slice(0, 50).map(c => c.id);
+                    const detUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,snippet&id=${chunkIds.join(',')}&key=${encodeURIComponent(apiKey)}`;
+                    const detData = await fetchJsonTimeout(detUrl, 4500);
+                    const metaById = {};
+                    if (detData && Array.isArray(detData.items)) {
+                        detData.items.forEach(d => { metaById[d.id] = d; });
+                    }
+
+                    const filtered = [];
+                    for (const c of candList) {
+                        const det = metaById[c.id];
+                        if (det) {
+                            const durIso = det.contentDetails?.duration || '';
+                            const durSec = parseDurationToSeconds(durIso) || 0;
+                            c.duration = durIso;
+                            const cCat = det.snippet?.categoryId || '';
+                            // סנן Shorts קצרים מדי וסרטונים ארוכים מדי כשמדובר בשיר רגיל
+                            if (seedIsMusic && !seedIsLongForm) {
+                                if (durSec > 0 && durSec < 50) continue;
+                                if (durSec > 1200) c.score -= 4;
+                            }
+                            if (seedIsMusic && cCat && cCat !== '10' && cCat !== '24') {
+                                c.score -= 3;
                             }
                         }
+                        if (c.score >= 2.0) filtered.push(c);
                     }
-                }
 
-                if (mixTracks.length < targetCount && baseQuery) {
-                    const relUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=35&q=${encodeURIComponent(baseQuery)}&key=${encodeURIComponent(apiKey)}`;
-                    const relData = await fetchJsonTimeout(relUrl, 4500);
-                    if (relData && Array.isArray(relData.items)) {
-                        for (const it of relData.items) {
-                            const id = it.id?.videoId;
-                            if (!id) continue;
-                            addTrack({
-                                id,
-                                title: it.snippet?.title || '',
-                                thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
-                                channel: it.snippet?.channelTitle || ''
-                            });
-                        }
+                    // שילוב מדורג (Interleave) כך שהמיקס ירגיש טבעי כמו רדיו יוטיוב — מגוון אך 100% באותו סגנון!
+                    filtered.sort((a, b) => b.score - a.score);
+                    const byArtist = filtered.filter(c => c.bucket === 'artist' || c.bucket === 'artist_rel');
+                    const byStyle = filtered.filter(c => c.bucket === 'style_close' || c.bucket === 'genre_peers');
+
+                    let ia = 0, is = 0;
+                    while (exactMixTracks.length < targetCount && (ia < byArtist.length || is < byStyle.length)) {
+                        if (is < byStyle.length) addExactTrack(byStyle[is++]);
+                        if (exactMixTracks.length < targetCount && ia < byArtist.length) addExactTrack(byArtist[ia++]);
+                        if (exactMixTracks.length < targetCount && is < byStyle.length) addExactTrack(byStyle[is++]);
                     }
-                }
-
-                if (mixTracks.length < targetCount && curChannelId) {
-                    const chUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&channelId=${encodeURIComponent(curChannelId)}&order=viewCount&maxResults=25&key=${encodeURIComponent(apiKey)}`;
-                    const chData = await fetchJsonTimeout(chUrl, 4500);
-                    if (chData && Array.isArray(chData.items)) {
-                        for (const it of chData.items) {
-                            const id = it.id?.videoId;
-                            if (!id) continue;
-                            addTrack({
-                                id,
-                                title: it.snippet?.title || '',
-                                thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
-                                channel: it.snippet?.channelTitle || ''
-                            });
-                        }
+                    for (const c of filtered) {
+                        if (exactMixTracks.length >= targetCount) break;
+                        addExactTrack(c);
                     }
                 }
             }
 
-            // השלמת משך הסרטון (duration) בקריאה מאוחדת אחת של ה-API
-            if (apiKey && mixTracks.length > 0) {
-                const missingDurIds = mixTracks.filter(t => !t.duration).map(t => t.id).slice(0, 50);
+            // השלמת משך סרטון (duration) לשירים משלב 1/2 אם חסר
+            if (apiKey && exactMixTracks.length > 0) {
+                const missingDurIds = exactMixTracks.filter(t => !t.duration).map(t => t.id).slice(0, 50);
                 if (missingDurIds.length > 0) {
                     const detUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${missingDurIds.join(',')}&key=${encodeURIComponent(apiKey)}`;
                     const detData = await fetchJsonTimeout(detUrl, 4000);
                     if (detData && Array.isArray(detData.items)) {
                         const durMap = {};
                         detData.items.forEach(d => { durMap[d.id] = d.contentDetails?.duration || ''; });
-                        mixTracks.forEach(t => { if (!t.duration && durMap[t.id]) t.duration = durMap[t.id]; });
+                        exactMixTracks.forEach(t => { if (!t.duration && durMap[t.id]) t.duration = durMap[t.id]; });
                     }
                 }
             }
 
-            return mixTracks.slice(0, targetCount);
+            return exactMixTracks.slice(0, targetCount);
         }
 
         async function refillYouTubeMixQueue(targetCount = 50, silent = true) {
