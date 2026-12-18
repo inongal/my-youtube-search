@@ -7802,6 +7802,162 @@
         let ytMixLoading = false;
         let ytMixRefilling = false;
 
+        function probeYouTubeEmbedMixIds(vidId, timeoutMs = 5500) {
+            return new Promise((resolve) => {
+                if (!vidId) return resolve([]);
+
+                const runProbe = () => {
+                    if (!window.YT || !window.YT.Player) return resolve([]);
+
+                    const uid = 'ytMixProbe_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                    const hostEl = document.createElement('div');
+                    hostEl.id = uid + '_host';
+                    hostEl.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:220px;height:220px;opacity:0;pointer-events:none;overflow:hidden;z-index:-1;';
+                    const innerEl = document.createElement('div');
+                    innerEl.id = uid + '_player';
+                    hostEl.appendChild(innerEl);
+                    document.body.appendChild(hostEl);
+
+                    let probePlayer = null;
+                    let settled = false;
+                    let pollTimer = null;
+                    let altListTimer = null;
+                    let loadFallbackTimer = null;
+                    let hardTimeout = null;
+                    let triedAlt = false;
+
+                    const cleanup = () => {
+                        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+                        if (altListTimer) { clearTimeout(altListTimer); altListTimer = null; }
+                        if (loadFallbackTimer) { clearTimeout(loadFallbackTimer); loadFallbackTimer = null; }
+                        if (hardTimeout) { clearTimeout(hardTimeout); hardTimeout = null; }
+                        try { if (probePlayer && typeof probePlayer.stopVideo === 'function') probePlayer.stopVideo(); } catch (e) {}
+                        try { if (probePlayer && typeof probePlayer.destroy === 'function') probePlayer.destroy(); } catch (e) {}
+                        probePlayer = null;
+                        try { if (hostEl.parentNode) hostEl.parentNode.removeChild(hostEl); } catch (e) {}
+                    };
+
+                    const finish = (ids) => {
+                        if (settled) return;
+                        settled = true;
+                        cleanup();
+                        const clean = [];
+                        const seen = new Set([vidId]);
+                        for (const id of (ids || [])) {
+                            if (typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id) && !seen.has(id)) {
+                                seen.add(id);
+                                clean.push(id);
+                            }
+                        }
+                        resolve(clean);
+                    };
+
+                    const checkPlaylist = (playerObj) => {
+                        if (settled || !playerObj || typeof playerObj.getPlaylist !== 'function') return false;
+                        try {
+                            const pl = playerObj.getPlaylist();
+                            if (Array.isArray(pl) && pl.length > 1) {
+                                finish(pl);
+                                return true;
+                            }
+                        } catch (e) {}
+                        return false;
+                    };
+
+                    const playerVars = {
+                        autoplay: 0,
+                        mute: 1,
+                        controls: 0,
+                        enablejsapi: 1,
+                        playsinline: 1,
+                        rel: 0
+                    };
+                    if (window.location.origin && window.location.origin.startsWith('http')) {
+                        playerVars.origin = window.location.origin;
+                        playerVars.widget_referrer = window.location.href;
+                    }
+
+                    hardTimeout = setTimeout(() => finish([]), timeoutMs);
+
+                    try {
+                        probePlayer = new YT.Player(innerEl.id, {
+                            width: 220,
+                            height: 220,
+                            host: 'https://www.youtube.com',
+                            playerVars,
+                            events: {
+                                onReady: (ev) => {
+                                    if (settled) return;
+                                    try { ev.target.mute(); } catch (e) {}
+                                    try {
+                                        ev.target.cuePlaylist({ listType: 'playlist', list: 'RD' + vidId });
+                                    } catch (e) {}
+
+                                    pollTimer = setInterval(() => checkPlaylist(ev.target), 180);
+
+                                    altListTimer = setTimeout(() => {
+                                        if (settled || triedAlt) return;
+                                        triedAlt = true;
+                                        try {
+                                            ev.target.mute();
+                                            ev.target.cuePlaylist({ listType: 'playlist', list: 'RDAMVM' + vidId });
+                                        } catch (e) {}
+                                    }, 1600);
+
+                                    loadFallbackTimer = setTimeout(() => {
+                                        if (settled) return;
+                                        try {
+                                            ev.target.mute();
+                                            ev.target.loadPlaylist({ listType: 'playlist', list: 'RD' + vidId });
+                                        } catch (e) {}
+                                    }, 3200);
+                                },
+                                onStateChange: (ev) => {
+                                    if (settled) return;
+                                    try { ev.target.mute(); } catch (e) {}
+                                    if (checkPlaylist(ev.target)) return;
+                                    if (ev.data === 1) {
+                                        // אם התחיל לנגן בטעות בזמן בדיקת loadPlaylist, השתק ועצור מיד
+                                        try { ev.target.pauseVideo(); } catch (e) {}
+                                    }
+                                },
+                                onError: (ev) => {
+                                    if (settled) return;
+                                    if (!triedAlt && ev && ev.target) {
+                                        triedAlt = true;
+                                        try {
+                                            ev.target.mute();
+                                            ev.target.cuePlaylist({ listType: 'playlist', list: 'RDAMVM' + vidId });
+                                        } catch (e) {
+                                            finish([]);
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    } catch (e) {
+                        finish([]);
+                    }
+                };
+
+                if (window.YT && window.YT.Player) {
+                    runProbe();
+                } else {
+                    let waited = 0;
+                    const waitYt = setInterval(() => {
+                        waited += 150;
+                        if (window.YT && window.YT.Player) {
+                            clearInterval(waitYt);
+                            runProbe();
+                        } else if (waited >= 2000) {
+                            clearInterval(waitYt);
+                            resolve([]);
+                        }
+                    }, 150);
+                }
+            });
+        }
+
         async function fetchYouTubeMixBatch(seedTrack, targetCount = 25, excludeIds = new Set()) {
             const vidId = seedTrack?.id;
             if (!vidId) return [];
@@ -7824,78 +7980,11 @@
                 }
             };
 
-            const hasHebrew = (s) => /[\u0590-\u05FF]/.test(String(s || ''));
-            const hasForeignScript = (s) => /[\u0400-\u04FF\u0600-\u06FF\u0900-\u0D7F\u3040-\u30FF\u4E00-\u9FFF\u0100-\u024F\u00C0-\u00FF]/.test(String(s || ''));
-            const normalizeStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\u0590-\u05FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
             const isBadTitle = (t) => !t || t === 'Deleted video' || t === 'Private video' || /\b#shorts\b/i.test(t);
-
-            let seedTitle = (seedTrack.title || '').trim();
-            let seedChannel = (seedTrack.channel || '').trim();
-            let seedChannelId = seedTrack.channelId || videoChannelMap[vidId]?.channelId || '';
-            let seedTags = [];
-            let seedCategoryId = '10';
-            let seedDurationSec = parseDurationToSeconds(seedTrack.duration || '') || 0;
-
-            if (apiKey) {
-                const metaUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${encodeURIComponent(vidId)}&key=${encodeURIComponent(apiKey)}`;
-                const metaData = await fetchJsonTimeout(metaUrl, 4000);
-                const vItem = metaData?.items?.[0];
-                if (vItem) {
-                    seedTitle = vItem.snippet?.title || seedTitle;
-                    seedChannel = vItem.snippet?.channelTitle || seedChannel;
-                    seedChannelId = vItem.snippet?.channelId || seedChannelId;
-                    seedTags = Array.isArray(vItem.snippet?.tags) ? vItem.snippet.tags : [];
-                    seedCategoryId = vItem.snippet?.categoryId || '10';
-                    seedDurationSec = parseDurationToSeconds(vItem.contentDetails?.duration || '') || seedDurationSec;
-                }
-            }
-
-            const cleanChannelArtist = seedChannel
-                .replace(/\s*[-–—]\s*Topic$/i, '')
-                .replace(/\s*[-–—]\s*נושא$/i, '')
-                .replace(/\b(Official|Music|Channel|Records|Productions|TV)\b/gi, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-
-            const seedHasForeign = hasForeignScript(seedTitle + ' ' + seedChannel);
-            const seedIsMusic = seedCategoryId === '10' || /official|music|song|cover|audio|lyrics|medley|שיר|קליפ|מחרוזת|אלבום|ניגון|סינגל|מילים/i.test(seedTitle + ' ' + seedTags.join(' '));
-            const seedIsLongForm = seedDurationSec >= 900;
-
-            const extractArtistsFromTitle = (titleStr) => {
-                const found = [];
-                const leftPart = String(titleStr || '').split(/[|\-–—]/)[0].trim();
-                const featMatches = [...String(titleStr || '').matchAll(/(?:feat\.?|ft\.?|מארח את|עם)\s+([^\)\]\|\-–—,]+)/gi)];
-                const rawCandidates = [
-                    ...leftPart.split(/\s*(?:&| x | X |,|\+|\bfeat\.?\b|\bft\.?\b)\s*/i),
-                    ...featMatches.map(m => m[1])
-                ];
-                for (let c of rawCandidates) {
-                    c = String(c || '').replace(/[\(\)\[\]"']/g, '').trim();
-                    const words = c.split(/\s+/).filter(Boolean);
-                    if (c.length >= 3 && c.length <= 30 && words.length >= 1 && words.length <= 3) {
-                        if (!/^(official|music|video|new|song|live|audio|album|track|prod|by|שיר|חדש|קליפ)$/i.test(c)) {
-                            found.push(c);
-                        }
-                    }
-                }
-                return found;
-            };
-
-            const seedArtists = [];
-            const addArtistName = (name) => {
-                const clean = String(name || '').trim();
-                if (!clean || clean.length < 3) return;
-                const norm = normalizeStr(clean);
-                if (!norm || seedArtists.some(a => normalizeStr(a) === norm)) return;
-                seedArtists.push(clean);
-            };
-            addArtistName(cleanChannelArtist);
-            extractArtistsFromTitle(seedTitle).forEach(addArtistName);
-
             const exactMixTracks = [];
-            const addExactTrack = (item) => {
+            const addExactTrack = (item, skipForeignCheck = false, seedHasForeign = true) => {
                 if (!item || !item.id || seenIds.has(item.id) || isBadTitle(item.title)) return false;
-                if (!seedHasForeign && hasForeignScript(item.title + ' ' + item.channel)) return false;
+                if (!skipForeignCheck && !seedHasForeign && hasForeignScript(item.title + ' ' + item.channel)) return false;
                 seenIds.add(item.id);
                 exactMixTracks.push({
                     id: item.id,
@@ -7908,221 +7997,222 @@
                 return true;
             };
 
-            // שלב 1: בקשה ישירה למיקס האלגוריתמי האמיתי של יוטיוב (RD<id> / RDAMVM<id>) + שרתי מראה מהירים
-            if (apiKey) {
-                for (const mixPrefix of ['RD', 'RDAMVM']) {
-                    if (exactMixTracks.length >= targetCount) break;
-                    const rdUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(mixPrefix + vidId)}&maxResults=50&key=${encodeURIComponent(apiKey)}`;
-                    const rdData = await fetchJsonTimeout(rdUrl, 3500);
-                    if (rdData && Array.isArray(rdData.items)) {
-                        for (const it of rdData.items) {
-                            const id = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
-                            if (!id) continue;
+            const hasHebrew = (s) => /[\u0590-\u05FF]/.test(String(s || ''));
+            const hasForeignScript = (s) => /[\u0400-\u04FF\u0600-\u06FF\u0900-\u0D7F\u3040-\u30FF\u4E00-\u9FFF\u0100-\u024F\u00C0-\u00FF]/.test(String(s || ''));
+            const normalizeStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\u0590-\u05FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+            // שלב 1 (המקור האמיתי והמדויק ביותר): שליפת המיקס האלגוריתמי האמיתי של יוטיוב (RD<vidId>) ישירות דרך IFrame API הרשמי של יוטיוב (עובד גם בנטפרי ללא שרתי מראה וללא CORS!)
+            const realRdIds = await probeYouTubeEmbedMixIds(vidId, 5500);
+            const freshRdIds = realRdIds.filter(id => !seenIds.has(id)).slice(0, Math.min(50, Math.max(targetCount, 35)));
+
+            if (freshRdIds.length > 0) {
+                if (apiKey) {
+                    const batchUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${freshRdIds.join(',')}&key=${encodeURIComponent(apiKey)}`;
+                    const batchData = await fetchJsonTimeout(batchUrl, 4500);
+                    if (batchData && Array.isArray(batchData.items)) {
+                        const byId = {};
+                        batchData.items.forEach(v => { byId[v.id] = v; });
+                        for (const id of freshRdIds) {
+                            const v = byId[id];
+                            if (!v) continue;
                             addExactTrack({
                                 id,
-                                title: it.snippet?.title || '',
-                                thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
-                                channel: it.snippet?.videoOwnerChannelTitle || it.snippet?.channelTitle || '',
-                                channelId: it.snippet?.videoOwnerChannelId || it.snippet?.channelId || ''
-                            });
+                                title: v.snippet?.title || '',
+                                thumbnail: v.snippet?.thumbnails?.high?.url || v.snippet?.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+                                channel: v.snippet?.channelTitle || '',
+                                channelId: v.snippet?.channelId || '',
+                                duration: v.contentDetails?.duration || ''
+                            }, true);
                         }
                     }
-                }
-            }
-
-            if (exactMixTracks.length < targetCount) {
-                const mirrorJobs = [
-                    { type: 'invidious_mix', url: `https://inv.nadeko.net/api/v1/mixes/${encodeURIComponent('RD' + vidId)}` },
-                    { type: 'invidious_vid', url: `https://inv.nadeko.net/api/v1/videos/${encodeURIComponent(vidId)}` },
-                    { type: 'piped_stream', url: `https://pipedapi.kavin.rocks/streams/${encodeURIComponent(vidId)}` },
-                    { type: 'piped_stream', url: `https://api.piped.private.coffee/streams/${encodeURIComponent(vidId)}` }
-                ];
-                const settled = await Promise.allSettled(mirrorJobs.map(j => fetchJsonTimeout(j.url, 1800).then(data => ({ type: j.type, data }))));
-                for (const s of settled) {
-                    if (exactMixTracks.length >= targetCount) break;
-                    if (s.status !== 'fulfilled' || !s.value || !s.value.data) continue;
-                    const { type, data } = s.value;
-                    if (type === 'invidious_mix' && Array.isArray(data.videos)) {
-                        data.videos.forEach(v => v.videoId && addExactTrack({ id: v.videoId, title: v.title || '', channel: v.author || '', channelId: v.authorId || '' }));
-                    } else if (type === 'invidious_vid' && Array.isArray(data.recommendedVideos)) {
-                        data.recommendedVideos.forEach(v => v.videoId && addExactTrack({ id: v.videoId, title: v.title || '', channel: v.author || '', channelId: v.authorId || '' }));
-                    } else if (type === 'piped_stream' && Array.isArray(data.relatedStreams)) {
-                        data.relatedStreams.forEach(r => {
-                            const m = String(r.url || '').match(/v=([a-zA-Z0-9_-]{11})/);
-                            if (m) addExactTrack({ id: m[1], title: r.title || '', thumbnail: r.thumbnail || '', channel: r.uploaderName || '' });
-                        });
+                } else {
+                    // גם בלי מפתח YouTube API — משיכת כותרת וערוץ דרך YouTube oEmbed הרשמי
+                    const oembedIds = freshRdIds.slice(0, Math.min(20, targetCount));
+                    const oembedResults = await Promise.allSettled(
+                        oembedIds.map(id =>
+                            fetchJsonTimeout(`https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`, 3500)
+                                .then(d => ({ id, d }))
+                        )
+                    );
+                    for (const r of oembedResults) {
+                        if (r.status !== 'fulfilled' || !r.value || !r.value.d) continue;
+                        const { id, d } = r.value;
+                        addExactTrack({
+                            id,
+                            title: d.title || '',
+                            thumbnail: d.thumbnail_url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+                            channel: d.author_name || '',
+                            channelId: ''
+                        }, true);
                     }
                 }
             }
 
-            // שלב 2: גרף אמנים ושיתופי פעולה דו-שלבי (2-Hop) דרך YouTube Data API — אפס חיפושים גנריים ואפס שירים זרים!
-            if (apiKey && exactMixTracks.length < targetCount) {
-                const catParam = seedIsMusic ? '&videoCategoryId=10' : (seedCategoryId ? `&videoCategoryId=${encodeURIComponent(seedCategoryId)}` : '');
-                const hop1Items = [];
-                const hop1Jobs = [];
+            // אם קיבלנו מהמיקס האמיתי של יוטיוב לפחות 3 שירים — מחזירים אותם נקיים ב-100% בלי לערבב תוצאות חיפוש!
+            if (exactMixTracks.length >= 3) {
+                return exactMixTracks.slice(0, targetCount);
+            }
 
-                if (seedChannelId) {
-                    hop1Jobs.push(
-                        fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&channelId=${encodeURIComponent(seedChannelId)}&order=viewCount&maxResults=20&key=${encodeURIComponent(apiKey)}`, 4000)
-                            .then(d => ({ items: d?.items || [], isOwnChannel: true }))
-                    );
+            // שלב 2 (גיבוי מחמיר בלבד, לסרטונים חדשים מאוד או הרצאות שאין להם עדיין RD Mix ביוטיוב):
+            // רק סרטונים מאותו ערוץ + שיתופי פעולה מאומתים של אותו אמן בלבד — אפס Hop-2 ואפס ניחושים!
+            if (!apiKey) {
+                return exactMixTracks.slice(0, targetCount);
+            }
+
+            let seedTitle = (seedTrack.title || '').trim();
+            let seedChannel = (seedTrack.channel || '').trim();
+            let seedChannelId = seedTrack.channelId || videoChannelMap[vidId]?.channelId || '';
+            let seedTags = [];
+            let seedCategoryId = '10';
+            let seedDurationSec = parseDurationToSeconds(seedTrack.duration || '') || 0;
+
+            const metaUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${encodeURIComponent(vidId)}&key=${encodeURIComponent(apiKey)}`;
+            const metaData = await fetchJsonTimeout(metaUrl, 4000);
+            const vItem = metaData?.items?.[0];
+            if (vItem) {
+                seedTitle = vItem.snippet?.title || seedTitle;
+                seedChannel = vItem.snippet?.channelTitle || seedChannel;
+                seedChannelId = vItem.snippet?.channelId || seedChannelId;
+                seedTags = Array.isArray(vItem.snippet?.tags) ? vItem.snippet.tags : [];
+                seedCategoryId = vItem.snippet?.categoryId || '10';
+                seedDurationSec = parseDurationToSeconds(vItem.contentDetails?.duration || '') || seedDurationSec;
+            }
+
+            const cleanChannelArtist = seedChannel
+                .replace(/\s*[-–—]\s*Topic$/i, '')
+                .replace(/\s*[-–—]\s*נושא$/i, '')
+                .replace(/\b(Official|Music|Channel|Records|Productions|TV)\b/gi, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            const seedHasHebrew = hasHebrew(seedTitle + ' ' + seedChannel);
+            const seedHasForeign = hasForeignScript(seedTitle + ' ' + seedChannel);
+            const seedIsMusic = seedCategoryId === '10' || /official|music|song|cover|audio|lyrics|medley|שיר|קליפ|מחרוזת|אלבום|ניגון|סינגל|מילים/i.test(seedTitle + ' ' + seedTags.join(' '));
+            const seedIsLongForm = seedDurationSec >= 900;
+
+            // חילוץ אמנים מאומתים בלבד מתוך שיר המקור (שם הערוץ + שותפים מפורשים אחרי feat/מארח או צמודים לשם הערוץ עם &)
+            const verifiedSeedArtists = [];
+            const addVerifiedArtist = (name) => {
+                const clean = String(name || '').replace(/[\(\)\[\]"']/g, '').trim();
+                const words = clean.split(/\s+/).filter(Boolean);
+                if (!clean || clean.length < 3 || clean.length > 30 || words.length > 4) return;
+                if (/^(official|music|video|new|song|live|audio|album|track|prod|by|שיר|חדש|קליפ|לייב|רשמי)$/i.test(clean)) return;
+                const norm = normalizeStr(clean);
+                if (!norm || verifiedSeedArtists.some(a => normalizeStr(a) === norm)) return;
+                verifiedSeedArtists.push(clean);
+            };
+            addVerifiedArtist(cleanChannelArtist);
+
+            // שותפים מפורשים: feat. / ft. / מארח את / עם
+            const featMatches = [...String(seedTitle).matchAll(/(?:feat\.?|ft\.?|מארח את|עם)\s+([^\)\]\|\-–—,]+)/gi)];
+            featMatches.forEach(m => {
+                String(m[1] || '').split(/\s*(?:&|,|\+)\s*/).forEach(addVerifiedArtist);
+            });
+            // אם מקטע הכותרת מכיל את שם הערוץ עם & או x (כמו "Sruly Green & Shmili Landau"), הוסף רק את השותף הצמוד אליו
+            const normChannelArtist = normalizeStr(cleanChannelArtist);
+            if (normChannelArtist && normChannelArtist.length >= 3) {
+                const titleSegments = String(seedTitle).split(/[|\-–—]/);
+                for (const seg of titleSegments) {
+                    if (normalizeStr(seg).includes(normChannelArtist)) {
+                        seg.split(/\s*(?:&| x | X |,|\+)\s*/).forEach(addVerifiedArtist);
+                    }
                 }
+            }
 
-                for (const artist of seedArtists.slice(0, 3)) {
-                    hop1Jobs.push(
-                        fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video${catParam}&maxResults=18&q=${encodeURIComponent('"' + artist + '"')}&key=${encodeURIComponent(apiKey)}`, 4000)
-                            .then(d => ({ items: d?.items || [], isOwnChannel: false, queriedArtist: artist }))
-                    );
-                }
+            const catParam = seedIsMusic ? '&videoCategoryId=10' : (seedCategoryId ? `&videoCategoryId=${encodeURIComponent(seedCategoryId)}` : '');
+            const fallbackJobs = [];
 
-                const hop1Settled = await Promise.allSettled(hop1Jobs);
-                const discoveredPeerChannels = new Map();
-                const discoveredPeerArtists = new Map();
-                const seedArtistNorms = new Set(seedArtists.map(normalizeStr).filter(Boolean));
+            if (seedChannelId) {
+                fallbackJobs.push(
+                    fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&channelId=${encodeURIComponent(seedChannelId)}&order=viewCount&maxResults=25&key=${encodeURIComponent(apiKey)}`, 4000)
+                        .then(d => ({ items: d?.items || [], isOwnChannel: true }))
+                );
+                fallbackJobs.push(
+                    fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&channelId=${encodeURIComponent(seedChannelId)}&order=date&maxResults=15&key=${encodeURIComponent(apiKey)}`, 4000)
+                        .then(d => ({ items: d?.items || [], isOwnChannel: true }))
+                );
+            }
 
-                for (const res of hop1Settled) {
-                    if (res.status !== 'fulfilled' || !res.value) continue;
-                    const { items, isOwnChannel } = res.value;
-                    for (const it of items) {
-                        const id = it.id?.videoId;
-                        const t = it.snippet?.title || '';
-                        const ch = it.snippet?.channelTitle || '';
-                        const chId = it.snippet?.channelId || '';
-                        if (!id || seenIds.has(id) || isBadTitle(t)) continue;
-                        if (!seedHasForeign && hasForeignScript(t + ' ' + ch)) continue;
+            for (const artist of verifiedSeedArtists.slice(0, 3)) {
+                fallbackJobs.push(
+                    fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video${catParam}&maxResults=15&q=${encodeURIComponent('"' + artist + '"')}&key=${encodeURIComponent(apiKey)}`, 4000)
+                        .then(d => ({ items: d?.items || [], isOwnChannel: false, queriedArtist: artist }))
+                );
+            }
 
+            const settled = await Promise.allSettled(fallbackJobs);
+            const candidateMap = new Map();
+
+            for (const res of settled) {
+                if (res.status !== 'fulfilled' || !res.value) continue;
+                const { items, isOwnChannel, queriedArtist } = res.value;
+                const normQueried = normalizeStr(queriedArtist || '');
+
+                for (const it of items) {
+                    const id = it.id?.videoId;
+                    const t = it.snippet?.title || '';
+                    const ch = it.snippet?.channelTitle || '';
+                    const chId = it.snippet?.channelId || '';
+                    if (!id || seenIds.has(id) || candidateMap.has(id) || isBadTitle(t)) continue;
+                    if (!seedHasForeign && hasForeignScript(t + ' ' + ch)) continue;
+
+                    if (!isOwnChannel && chId !== seedChannelId) {
                         const normAll = normalizeStr(t + ' ' + ch);
-                        const matchesSeedArtist = isOwnChannel || (chId && chId === seedChannelId) || [...seedArtistNorms].some(an => an.length >= 3 && normAll.includes(an));
-                        if (!matchesSeedArtist) continue;
-
-                        hop1Items.push({
-                            id,
-                            title: t,
-                            thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
-                            channel: ch,
-                            channelId: chId,
-                            bucket: (chId && chId === seedChannelId) ? 'own' : 'artist_collab'
-                        });
-
-                        if (chId && chId !== seedChannelId) {
-                            const prev = discoveredPeerChannels.get(chId) || { count: 0, name: ch };
-                            prev.count += 1;
-                            discoveredPeerChannels.set(chId, prev);
-                        }
-                        extractArtistsFromTitle(t).forEach(pa => {
-                            const pn = normalizeStr(pa);
-                            if (pn && pn.length >= 4 && !seedArtistNorms.has(pn) && !hasForeignScript(pa)) {
-                                discoveredPeerArtists.set(pn, pa);
-                            }
-                        });
-                    }
-                }
-
-                // Hop 2: הבאת שירים מערוצים ואמנים שותפים אמיתיים שהתגלו ב-Hop 1
-                const peerJobs = [];
-                const topPeerChannels = Array.from(discoveredPeerChannels.entries())
-                    .sort((a, b) => b[1].count - a[1].count)
-                    .slice(0, 3);
-                for (const [peerChId] of topPeerChannels) {
-                    peerJobs.push(
-                        fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&channelId=${encodeURIComponent(peerChId)}&order=viewCount&maxResults=10&key=${encodeURIComponent(apiKey)}`, 3800)
-                            .then(d => ({ items: d?.items || [], peerChId }))
-                    );
-                }
-                const topPeerArtists = Array.from(discoveredPeerArtists.values()).slice(0, 2);
-                for (const peerArtist of topPeerArtists) {
-                    peerJobs.push(
-                        fetchJsonTimeout(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video${catParam}&maxResults=10&q=${encodeURIComponent('"' + peerArtist + '"')}&key=${encodeURIComponent(apiKey)}`, 3800)
-                            .then(d => ({ items: d?.items || [], peerArtist }))
-                    );
-                }
-
-                const peerItems = [];
-                const peerSettled = await Promise.allSettled(peerJobs);
-                for (const res of peerSettled) {
-                    if (res.status !== 'fulfilled' || !res.value) continue;
-                    const { items, peerArtist } = res.value;
-                    for (const it of items) {
-                        const id = it.id?.videoId;
-                        const t = it.snippet?.title || '';
-                        const ch = it.snippet?.channelTitle || '';
-                        const chId = it.snippet?.channelId || '';
-                        if (!id || seenIds.has(id) || isBadTitle(t)) continue;
-                        if (!seedHasForeign && hasForeignScript(t + ' ' + ch)) continue;
-                        if (peerArtist && !normalizeStr(t + ' ' + ch).includes(normalizeStr(peerArtist))) continue;
-                        peerItems.push({
-                            id,
-                            title: t,
-                            thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
-                            channel: ch,
-                            channelId: chId,
-                            bucket: 'peer'
-                        });
-                    }
-                }
-
-                const combinedMap = new Map();
-                [...hop1Items, ...peerItems].forEach(c => { if (!combinedMap.has(c.id)) combinedMap.set(c.id, c); });
-                const allCands = Array.from(combinedMap.values()).slice(0, 50);
-
-                if (allCands.length > 0) {
-                    const detUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,snippet&id=${allCands.map(c => c.id).join(',')}&key=${encodeURIComponent(apiKey)}`;
-                    const detData = await fetchJsonTimeout(detUrl, 4000);
-                    const metaById = {};
-                    if (detData && Array.isArray(detData.items)) {
-                        detData.items.forEach(d => { metaById[d.id] = d; });
+                        if (!normQueried || !normAll.includes(normQueried)) continue;
+                        if (seedHasHebrew && !hasHebrew(t + ' ' + ch) && (!normChannelArtist || !normAll.includes(normChannelArtist))) continue;
                     }
 
-                    const validOwn = [];
-                    const validCollab = [];
-                    const validPeer = [];
-                    for (const c of allCands) {
-                        const det = metaById[c.id];
-                        if (det) {
-                            const durIso = det.contentDetails?.duration || '';
-                            const durSec = parseDurationToSeconds(durIso) || 0;
-                            c.duration = durIso;
-                            if (seedIsMusic && !seedIsLongForm) {
-                                if (durSec > 0 && durSec < 55) continue;
-                                if (durSec > 1080) continue;
-                            }
-                        }
-                        if (c.bucket === 'own') validOwn.push(c);
-                        else if (c.bucket === 'artist_collab') validCollab.push(c);
-                        else validPeer.push(c);
-                    }
-
-                    const shuffleArr = (arr) => {
-                        for (let i = arr.length - 1; i > 0; i--) {
-                            const j = Math.floor(Math.random() * (i + 1));
-                            [arr[i], arr[j]] = [arr[j], arr[i]];
-                        }
-                        return arr;
-                    };
-                    shuffleArr(validOwn);
-                    shuffleArr(validCollab);
-                    shuffleArr(validPeer);
-
-                    let io = 0, ic = 0, ip = 0;
-                    while (exactMixTracks.length < targetCount && (io < validOwn.length || ic < validCollab.length || ip < validPeer.length)) {
-                        if (ic < validCollab.length) addExactTrack(validCollab[ic++]);
-                        if (exactMixTracks.length < targetCount && ip < validPeer.length) addExactTrack(validPeer[ip++]);
-                        if (exactMixTracks.length < targetCount && io < validOwn.length) addExactTrack(validOwn[io++]);
-                        if (exactMixTracks.length < targetCount && ip < validPeer.length) addExactTrack(validPeer[ip++]);
-                    }
+                    candidateMap.set(id, {
+                        id,
+                        title: t,
+                        thumbnail: it.snippet?.thumbnails?.high?.url || it.snippet?.thumbnails?.medium?.url || '',
+                        channel: ch,
+                        channelId: chId,
+                        bucket: (isOwnChannel || (chId && chId === seedChannelId)) ? 'own' : 'collab'
+                    });
                 }
             }
 
-            if (apiKey && exactMixTracks.length > 0) {
-                const missingDurIds = exactMixTracks.filter(t => !t.duration).map(t => t.id).slice(0, 50);
-                if (missingDurIds.length > 0) {
-                    const detUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${missingDurIds.join(',')}&key=${encodeURIComponent(apiKey)}`;
-                    const detData = await fetchJsonTimeout(detUrl, 4000);
-                    if (detData && Array.isArray(detData.items)) {
-                        const durMap = {};
-                        detData.items.forEach(d => { durMap[d.id] = d.contentDetails?.duration || ''; });
-                        exactMixTracks.forEach(t => { if (!t.duration && durMap[t.id]) t.duration = durMap[t.id]; });
+            const allCands = Array.from(candidateMap.values()).slice(0, 50);
+            if (allCands.length > 0) {
+                const detUrl = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails,snippet&id=${allCands.map(c => c.id).join(',')}&key=${encodeURIComponent(apiKey)}`;
+                const detData = await fetchJsonTimeout(detUrl, 4000);
+                const metaById = {};
+                if (detData && Array.isArray(detData.items)) {
+                    detData.items.forEach(d => { metaById[d.id] = d; });
+                }
+
+                const validOwn = [];
+                const validCollab = [];
+                for (const c of allCands) {
+                    const det = metaById[c.id];
+                    if (det) {
+                        const durIso = det.contentDetails?.duration || '';
+                        const durSec = parseDurationToSeconds(durIso) || 0;
+                        c.duration = durIso;
+                        if (seedIsMusic && !seedIsLongForm) {
+                            if (durSec > 0 && durSec < 55) continue;
+                            if (durSec > 1080) continue;
+                        }
                     }
+                    if (c.bucket === 'own') validOwn.push(c);
+                    else validCollab.push(c);
+                }
+
+                const shuffleArr = (arr) => {
+                    for (let i = arr.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [arr[i], arr[j]] = [arr[j], arr[i]];
+                    }
+                    return arr;
+                };
+                shuffleArr(validOwn);
+                shuffleArr(validCollab);
+
+                let io = 0, ic = 0;
+                while (exactMixTracks.length < targetCount && (io < validOwn.length || ic < validCollab.length)) {
+                    if (ic < validCollab.length) addExactTrack(validCollab[ic++], false, seedHasForeign);
+                    if (exactMixTracks.length < targetCount && io < validOwn.length) addExactTrack(validOwn[io++], false, seedHasForeign);
                 }
             }
 
