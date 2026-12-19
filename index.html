@@ -1570,9 +1570,12 @@
                 </div>
                 
                 <div id="upNextSidebar" class="hidden w-[30%] flex-shrink-0 flex-col border-r overflow-y-auto custom-scrollbar p-4" style="background-color: var(--bg-card); border-color: var(--border-color);">
-                    <div class="flex items-center justify-between mb-4 pb-2 border-b" style="border-color: var(--border-color);">
+                    <div class="flex items-center justify-between mb-4 pb-2 border-b gap-2" style="border-color: var(--border-color);">
                         <h3 class="font-bold text-sm flex items-center gap-2" style="color: var(--text-primary);"><i class="fas fa-list-ol text-blue-500"></i> הבאים בתור</h3>
-                        <button onclick="toggleYouTubeMode()" class="text-xs px-2 py-1 rounded-lg hover:bg-white/10 transition" style="color: var(--text-secondary);" title="סגור תצוגת תור"><i class="fas fa-times"></i></button>
+                        <div class="flex items-center gap-1.5">
+                            <button id="upNextClearQueueBtn" onclick="clearQueueAndMix(true)" class="hidden text-xs px-2.5 py-1 rounded-full border transition flex items-center gap-1 hover:opacity-90" style="background-color: rgba(153, 0, 0, 0.2); border-color: rgba(239, 68, 68, 0.6); color: #f87171;" title="נקה תור השמעה"><i class="fas fa-trash-alt"></i> נקה תור</button>
+                            <button onclick="toggleYouTubeMode()" class="text-xs px-2 py-1 rounded-lg hover:bg-white/10 transition" style="color: var(--text-secondary);" title="סגור תצוגת תור"><i class="fas fa-times"></i></button>
+                        </div>
                     </div>
                     <div id="upNextList" class="flex flex-col gap-3"></div>
                 </div>
@@ -1630,6 +1633,10 @@
                         <i class="fas fa-palette text-blue-500 w-4 text-center"></i>
                         <span>כללי ומראה</span>
                     </button>
+                    <button type="button" class="win-nav-item" data-settings-tab="home_feed" onclick="switchSettingsCategory('home_feed')">
+                        <i class="fas fa-house-user text-purple-500 w-4 text-center"></i>
+                        <span>דף הבית והמלצות</span>
+                    </button>
                     <button type="button" class="win-nav-item" data-settings-tab="api" onclick="switchSettingsCategory('api')">
                         <i class="fas fa-key text-amber-500 w-4 text-center"></i>
                         <span>מפתחות וחיבורים</span>
@@ -1675,6 +1682,109 @@
                                 </div>
                             </div>
                             <input type="number" id="maxResultsInput" min="1" max="50" value="12" class="w-24 text-center border rounded-xl py-2 px-3 text-sm font-bold outline-none transition" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                        </div>
+                    </section>
+
+                    <!-- קטגוריה 1.5: דף הבית והמלצות -->
+                    <section data-settings-section="home_feed" class="hidden">
+                        <h3 class="text-xl font-bold mb-4" style="color: var(--text-primary);">דף הבית והמלצות</h3>
+
+                        <div class="win-subcat-title">הגדרות כלליות להצעות בדף הבית</div>
+
+                        <div class="win-card-row" style="border-color: rgba(239, 68, 68, 0.35);">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-ban text-red-400 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">אל תציג הצעות בכלל</div>
+                                    <div class="text-xs" style="color: var(--text-muted);">מכבה את כל ההמלצות האישיות בדף הבית (יציג רק "המשך צפייה" אם קיים)</div>
+                                </div>
+                            </div>
+                            <label class="win-toggle">
+                                <input type="checkbox" id="homeDisableAllRecsCheckbox" onchange="syncWinToggleLabels(); updateHomeFeedSubTogglesState();">
+                                <span class="win-toggle-track"><span class="win-toggle-thumb"></span></span>
+                                <span class="win-toggle-state" data-toggle-label="homeDisableAllRecsCheckbox">כבוי</span>
+                            </label>
+                        </div>
+
+                        <div id="homeFeedSourceTogglesWrap" class="flex flex-col gap-2 transition-opacity">
+                            <div class="win-card-row">
+                                <div class="flex items-center gap-3">
+                                    <i class="fas fa-history text-amber-400 text-lg w-5 text-center"></i>
+                                    <div>
+                                        <div class="text-sm font-bold" style="color: var(--text-primary);">אל תציג סרטונים לפי סרטונים בהיסטוריה</div>
+                                        <div class="text-xs" style="color: var(--text-muted);">לא להתבסס על היסטוריית הצפייה, המשך צפייה או חיפושים אחרונים</div>
+                                    </div>
+                                </div>
+                                <label class="win-toggle">
+                                    <input type="checkbox" id="homeExcludeHistoryCheckbox" onchange="syncWinToggleLabels()">
+                                    <span class="win-toggle-track"><span class="win-toggle-thumb"></span></span>
+                                    <span class="win-toggle-state" data-toggle-label="homeExcludeHistoryCheckbox">כבוי</span>
+                                </label>
+                            </div>
+
+                            <div class="win-card-row">
+                                <div class="flex items-center gap-3">
+                                    <i class="fas fa-user-slash text-pink-400 text-lg w-5 text-center"></i>
+                                    <div>
+                                        <div class="text-sm font-bold" style="color: var(--text-primary);">אל תציג סרטונים לפי ערוצים שאהבתי</div>
+                                        <div class="text-xs" style="color: var(--text-muted);">לא להציע סרטונים בדף הבית על סמך ערוצים שסימנת בלייק או במעקב</div>
+                                    </div>
+                                </div>
+                                <label class="win-toggle">
+                                    <input type="checkbox" id="homeExcludeLikedChannelsCheckbox" onchange="syncWinToggleLabels()">
+                                    <span class="win-toggle-track"><span class="win-toggle-thumb"></span></span>
+                                    <span class="win-toggle-state" data-toggle-label="homeExcludeLikedChannelsCheckbox">כבוי</span>
+                                </label>
+                            </div>
+
+                            <div class="win-card-row">
+                                <div class="flex items-center gap-3">
+                                    <i class="fas fa-list-ul text-purple-400 text-lg w-5 text-center"></i>
+                                    <div>
+                                        <div class="text-sm font-bold" style="color: var(--text-primary);">אל תציג סרטונים לפי פלייליסטים שאהבתי</div>
+                                        <div class="text-xs" style="color: var(--text-muted);">לא להציע סרטונים בדף הבית על סמך פלייליסטים שאהבת או שמרת</div>
+                                    </div>
+                                </div>
+                                <label class="win-toggle">
+                                    <input type="checkbox" id="homeExcludeLikedPlaylistsCheckbox" onchange="syncWinToggleLabels()">
+                                    <span class="win-toggle-track"><span class="win-toggle-thumb"></span></span>
+                                    <span class="win-toggle-state" data-toggle-label="homeExcludeLikedPlaylistsCheckbox">כבוי</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="win-subcat-title">ערוצים שלא יוצגו בדף הבית</div>
+                        <div class="win-card-row-col">
+                            <div class="text-xs" style="color: var(--text-muted);">סרטונים מערוצים ברשימה זו יוסתרו מהצעות דף הבית (אך עדיין יופיעו בחיפוש ידני).</div>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="homeBlockedChannelInput" placeholder="הזן שם ערוץ או מזהה ערוץ (UC...)..." onkeydown="if(event.key==='Enter'){event.preventDefault();addBlockedHomeChannelFromInput();}" class="flex-1 border rounded-xl py-2 px-3 text-xs outline-none transition" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                                <button type="button" onclick="addBlockedHomeChannelFromInput()" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600/85 hover:bg-red-600 text-white transition flex items-center gap-1.5 whitespace-nowrap">
+                                    <i class="fas fa-plus"></i> הסתר ערוץ
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <select id="homeBlockedChannelQuickPick" class="flex-1 border rounded-xl py-2 px-3 text-xs outline-none transition" style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);">
+                                    <option value="">או בחר ערוץ מוכר מהרשימה...</option>
+                                </select>
+                                <button type="button" onclick="addBlockedHomeChannelFromSelect()" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition hover:border-red-500 whitespace-nowrap" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);">
+                                    הוסף לחסימה
+                                </button>
+                            </div>
+                            <div id="homeBlockedChannelsList" class="flex flex-wrap gap-2 pt-1"></div>
+                        </div>
+
+                        <div class="win-subcat-title">סרטונים שהוסתרו ידנית מדף הבית</div>
+                        <div class="win-card-row">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-eye-slash text-gray-400 text-lg w-5 text-center"></i>
+                                <div>
+                                    <div class="text-sm font-bold" style="color: var(--text-primary);">סרטונים מוסתרים</div>
+                                    <div id="homeHiddenVideosCountLabel" class="text-xs" style="color: var(--text-muted);">0 סרטונים הוסתרו מדף הבית</div>
+                                </div>
+                            </div>
+                            <button type="button" id="clearHiddenHomeVideosBtn" onclick="clearHiddenHomeVideos()" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);">
+                                <i class="fas fa-rotate-left ml-1 text-blue-400"></i> שחזר הכל
+                            </button>
                         </div>
                     </section>
 
@@ -5583,6 +5693,7 @@
                     ...(includeKeys ? {
                         apiKey: localStorage.getItem('yt_api_key'), 
                         geminiApiKey: localStorage.getItem('yt_gemini_api_key'),
+                        homeFeedPrefs: HomeFeedPrefs.get(),
                         clientId: localStorage.getItem('yt_client_id')
                     } : {}),
                     maxResults: localStorage.getItem('yt_max_results'), 
@@ -5616,6 +5727,7 @@
                     if(data.settings) {
                         if(data.settings.apiKey) safeSetLocalStorage('yt_api_key', data.settings.apiKey);
                         if(data.settings.geminiApiKey) safeSetLocalStorage('yt_gemini_api_key', data.settings.geminiApiKey);
+                        if(data.settings.homeFeedPrefs) HomeFeedPrefs.save(data.settings.homeFeedPrefs);
                         if(data.settings.clientId) safeSetLocalStorage('yt_client_id', data.settings.clientId);
                         if(data.settings.maxResults) safeSetLocalStorage('yt_max_results', data.settings.maxResults);
                         if(data.settings.defaultDownloadQuality) safeSetLocalStorage('yt_default_dl_quality', data.settings.defaultDownloadQuality);
@@ -5758,13 +5870,16 @@
             }
         }
 
-        function clearQueueAndMix() {
+        function clearQueueAndMix(keepPlayerOpen = false) {
             appState.tempQueue = [];
             appState.ytMixActive = false;
             if (appState.ytMixPlayedIds) appState.ytMixPlayedIds.clear();
             updateQueueCountBadge();
             if (appState.isYouTubeMode) populateUpNext();
-            loadQueueTab(true);
+            if (appState.searchContext === 'queue' || !keepPlayerOpen) {
+                loadQueueTab(true, keepPlayerOpen);
+            }
+            showToast('תור ההשמעה נוקה');
         }
 
         function loadQueueTab(isHistoryNav = false, keepPlayerOpen = false) {
@@ -5814,12 +5929,12 @@
 
             const grid = document.getElementById('resultsGrid');
             const actionsWrap = document.createElement('div');
-            actionsWrap.className = "col-span-full flex flex-wrap justify-center gap-3 mt-8";
+            actionsWrap.className = "col-span-full flex flex-wrap items-center justify-start gap-3 mb-2";
             actionsWrap.innerHTML = `
-                ${appState.ytMixActive ? `<button onclick="refillYouTubeMixQueue(25, false)" class="px-6 py-2 rounded-full text-sm font-bold border transition flex items-center gap-2 hover:opacity-90" style="background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: var(--text-primary);"><i class="fas fa-plus-circle text-red-500"></i> ייבא שירים נוספים למיקס</button>` : ''}
-                <button onclick="clearQueueAndMix()" class="px-6 py-2 rounded-full text-sm border transition flex items-center" style="background-color: rgba(153, 0, 0, 0.2); border-color: red; color: red;"><i class="fas fa-trash-alt ml-2"></i> נקה תור השמעה</button>
+                <button onclick="clearQueueAndMix()" class="px-5 py-2 rounded-full text-sm font-bold border transition flex items-center hover:opacity-90" style="background-color: rgba(153, 0, 0, 0.2); border-color: red; color: red;"><i class="fas fa-trash-alt ml-2"></i> נקה תור השמעה</button>
+                ${appState.ytMixActive ? `<button onclick="refillYouTubeMixQueue(25, false)" class="px-5 py-2 rounded-full text-sm font-bold border transition flex items-center gap-2 hover:opacity-90" style="background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: var(--text-primary);"><i class="fas fa-plus-circle text-red-500"></i> ייבא שירים נוספים למיקס</button>` : ''}
             `;
-            grid.appendChild(actionsWrap);
+            grid.prepend(actionsWrap);
         }
 
         async function loadLocalSubscriptionsFeed(isHistoryNav = false) {
@@ -8417,6 +8532,10 @@
 
         function populateUpNext() {
             if (!appState.isYouTubeMode) return;
+            const clearBtn = document.getElementById('upNextClearQueueBtn');
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', !Array.isArray(appState.tempQueue) || appState.tempQueue.length === 0);
+            }
             const list = document.getElementById('upNextList');
             list.innerHTML = '';
             
@@ -8544,11 +8663,263 @@
             });
         }
 
+        const HomeFeedPrefs = {
+            KEY: 'yt_home_feed_prefs',
+            get() {
+                try {
+                    const raw = JSON.parse(localStorage.getItem(this.KEY) || '{}');
+                    return {
+                        disableAllRecommendations: Boolean(raw.disableAllRecommendations),
+                        excludeHistory: Boolean(raw.excludeHistory),
+                        excludeLikedChannels: Boolean(raw.excludeLikedChannels),
+                        excludeLikedPlaylists: Boolean(raw.excludeLikedPlaylists),
+                        blockedChannels: Array.isArray(raw.blockedChannels) ? raw.blockedChannels.filter(c => c && (c.id || c.name)) : [],
+                        hiddenVideoIds: Array.isArray(raw.hiddenVideoIds) ? raw.hiddenVideoIds.filter(Boolean) : []
+                    };
+                } catch (e) {
+                    return {
+                        disableAllRecommendations: false,
+                        excludeHistory: false,
+                        excludeLikedChannels: false,
+                        excludeLikedPlaylists: false,
+                        blockedChannels: [],
+                        hiddenVideoIds: []
+                    };
+                }
+            },
+            save(prefs) {
+                safeSetLocalStorage(this.KEY, JSON.stringify(prefs));
+            },
+            norm(str) {
+                return String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            },
+            isVideoHidden(videoId) {
+                if (!videoId) return false;
+                return this.get().hiddenVideoIds.includes(videoId);
+            },
+            isChannelBlocked(channelId, channelTitle) {
+                const list = this.get().blockedChannels;
+                if (list.length === 0) return false;
+                const cid = String(channelId || '').trim();
+                const cname = this.norm(channelTitle);
+                return list.some(b => {
+                    const bid = String(b.id || '').trim();
+                    const bname = this.norm(b.name);
+                    if (cid && bid && cid === bid) return true;
+                    if (cname && bname && cname === bname) return true;
+                    if (cid && bname && cid.toLowerCase() === bname) return true;
+                    return false;
+                });
+            },
+            shouldHideOnHome(item) {
+                if (!item) return false;
+                const vid = item.id?.videoId || (typeof item.id === 'string' ? item.id : '');
+                if (vid && this.isVideoHidden(vid)) return true;
+                const cid = item.snippet?.channelId || (vid && videoChannelMap[vid]?.channelId) || '';
+                const cname = item.snippet?.channelTitle || item.channel || (vid && videoChannelMap[vid]?.channelTitle) || '';
+                return this.isChannelBlocked(cid, cname);
+            },
+            hideVideo(videoId) {
+                if (!videoId) return;
+                const prefs = this.get();
+                if (!prefs.hiddenVideoIds.includes(videoId)) {
+                    prefs.hiddenVideoIds.push(videoId);
+                    this.save(prefs);
+                }
+            },
+            blockChannel(channelId, channelTitle) {
+                const cid = String(channelId || '').trim();
+                const cname = String(channelTitle || '').trim();
+                if (!cid && !cname) return false;
+                const prefs = this.get();
+                const exists = prefs.blockedChannels.some(b =>
+                    (cid && b.id && b.id === cid) ||
+                    (cname && b.name && this.norm(b.name) === this.norm(cname))
+                );
+                if (exists) return false;
+                prefs.blockedChannels.push({
+                    id: cid || (/^UC[a-zA-Z0-9_-]{20,}$/.test(cname) ? cname : ''),
+                    name: cname || cid
+                });
+                this.save(prefs);
+                return true;
+            },
+            unblockChannel(index) {
+                const prefs = this.get();
+                if (index >= 0 && index < prefs.blockedChannels.length) {
+                    prefs.blockedChannels.splice(index, 1);
+                    this.save(prefs);
+                }
+            },
+            clearHiddenVideos() {
+                const prefs = this.get();
+                prefs.hiddenVideoIds = [];
+                this.save(prefs);
+            }
+        };
+
+        function updateHomeFeedSubTogglesState() {
+            const disableAll = Boolean(document.getElementById('homeDisableAllRecsCheckbox')?.checked);
+            const wrap = document.getElementById('homeFeedSourceTogglesWrap');
+            if (wrap) {
+                wrap.style.opacity = disableAll ? '0.45' : '1';
+                wrap.style.pointerEvents = disableAll ? 'none' : 'auto';
+            }
+        }
+
+        function renderHomeFeedSettingsUI() {
+            const prefs = HomeFeedPrefs.get();
+            const cbAll = document.getElementById('homeDisableAllRecsCheckbox');
+            const cbHist = document.getElementById('homeExcludeHistoryCheckbox');
+            const cbCh = document.getElementById('homeExcludeLikedChannelsCheckbox');
+            const cbPl = document.getElementById('homeExcludeLikedPlaylistsCheckbox');
+            if (cbAll) cbAll.checked = prefs.disableAllRecommendations;
+            if (cbHist) cbHist.checked = prefs.excludeHistory;
+            if (cbCh) cbCh.checked = prefs.excludeLikedChannels;
+            if (cbPl) cbPl.checked = prefs.excludeLikedPlaylists;
+            updateHomeFeedSubTogglesState();
+
+            const listEl = document.getElementById('homeBlockedChannelsList');
+            if (listEl) {
+                if (prefs.blockedChannels.length === 0) {
+                    listEl.innerHTML = `<span class="text-xs opacity-60" style="color: var(--text-muted);">אין כרגע ערוצים חסומים מדף הבית.</span>`;
+                } else {
+                    listEl.innerHTML = prefs.blockedChannels.map((ch, idx) => `
+                        <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border" style="background-color: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.4); color: var(--text-primary);">
+                            <span>${escapeHtml(ch.name || ch.id)}</span>
+                            <button type="button" onclick="removeBlockedHomeChannel(${idx})" class="text-red-400 hover:text-red-300 transition" title="הסר חסימה"><i class="fas fa-times"></i></button>
+                        </span>
+                    `).join('');
+                }
+            }
+
+            const quickSel = document.getElementById('homeBlockedChannelQuickPick');
+            if (quickSel) {
+                const knownMap = new Map();
+                const addKnown = (id, name) => {
+                    const cleanName = String(name || '').trim();
+                    const cleanId = String(id || '').trim();
+                    if (!cleanName) return;
+                    if (HomeFeedPrefs.isChannelBlocked(cleanId, cleanName)) return;
+                    const key = HomeFeedPrefs.norm(cleanName);
+                    if (!knownMap.has(key) || (cleanId && !knownMap.get(key).id)) {
+                        knownMap.set(key, { id: cleanId, name: cleanName });
+                    }
+                };
+                try { (LocalSubsManager.getSubs() || []).forEach(s => addKnown(s.channelId || s.id, s.title)); } catch (e) {}
+                try { (LocalLikesManager.getLikes()?.channels || []).forEach(c => addKnown(c.id, c.title)); } catch (e) {}
+                try { (JSON.parse(localStorage.getItem('yt_local_history') || '[]')).forEach(h => addKnown(h.channelId || videoChannelMap[h.id]?.channelId, h.channel)); } catch (e) {}
+                try { Object.values(videoChannelMap || {}).forEach(v => addKnown(v.channelId, v.channelTitle)); } catch (e) {}
+
+                const sorted = Array.from(knownMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'he')).slice(0, 80);
+                quickSel.innerHTML = `<option value="">או בחר ערוץ מוכר מהרשימה (${sorted.length})...</option>` +
+                    sorted.map(c => `<option value="${escapeHtml(JSON.stringify(c))}">${escapeHtml(c.name)}</option>`).join('');
+            }
+
+            const countLbl = document.getElementById('homeHiddenVideosCountLabel');
+            const clearBtn = document.getElementById('clearHiddenHomeVideosBtn');
+            const hiddenCount = prefs.hiddenVideoIds.length;
+            if (countLbl) {
+                countLbl.textContent = hiddenCount === 0
+                    ? 'אין כרגע סרטונים שהוסתרו מדף הבית'
+                    : `${hiddenCount} סרטונים הוסתרו מדף הבית`;
+            }
+            if (clearBtn) {
+                clearBtn.disabled = hiddenCount === 0;
+                clearBtn.style.opacity = hiddenCount === 0 ? '0.45' : '1';
+            }
+            syncWinToggleLabels();
+        }
+
+        function addBlockedHomeChannelFromInput() {
+            const inp = document.getElementById('homeBlockedChannelInput');
+            if (!inp) return;
+            const val = inp.value.trim();
+            if (!val) return showToast('נא להזין שם ערוץ או מזהה ערוץ');
+            const isId = /^UC[a-zA-Z0-9_-]{20,}$/.test(val);
+            const added = HomeFeedPrefs.blockChannel(isId ? val : '', val);
+            inp.value = '';
+            renderHomeFeedSettingsUI();
+            if (added) {
+                showToast(`הערוץ "${val}" נוסף לרשימת החסימה של דף הבית`);
+                if (appState.isHomeView) loadHomePage(true);
+            } else {
+                showToast('הערוץ כבר נמצא ברשימת החסימה');
+            }
+        }
+
+        function addBlockedHomeChannelFromSelect() {
+            const sel = document.getElementById('homeBlockedChannelQuickPick');
+            if (!sel || !sel.value) return showToast('בחר ערוץ מהרשימה');
+            try {
+                const obj = JSON.parse(sel.value);
+                const added = HomeFeedPrefs.blockChannel(obj.id || '', obj.name || '');
+                renderHomeFeedSettingsUI();
+                if (added) {
+                    showToast(`הערוץ "${obj.name}" הוסתר מדף הבית`);
+                    if (appState.isHomeView) loadHomePage(true);
+                }
+            } catch (e) {}
+        }
+
+        function removeBlockedHomeChannel(idx) {
+            HomeFeedPrefs.unblockChannel(idx);
+            renderHomeFeedSettingsUI();
+            showToast('הערוץ הוסר מרשימת החסימה של דף הבית');
+            if (appState.isHomeView) loadHomePage(true);
+        }
+
+        function clearHiddenHomeVideos() {
+            HomeFeedPrefs.clearHiddenVideos();
+            renderHomeFeedSettingsUI();
+            showToast('כל הסרטונים המוסתרים שוחזרו לדף הבית');
+            if (appState.isHomeView) loadHomePage(true);
+        }
+
+        function openHomeFeedSettings() {
+            const modal = document.getElementById('configModal');
+            if (modal.style.display !== 'flex') {
+                modal.style.display = 'flex';
+            }
+            renderHomeFeedSettingsUI();
+            switchSettingsCategory('home_feed');
+        }
+
+        function hideVideoFromHome(videoId, title, event) {
+            if (event) event.stopPropagation();
+            if (!videoId) return;
+            HomeFeedPrefs.hideVideo(videoId);
+            const card = document.querySelector(`#resultsGrid .video-card[data-video-id="${videoId}"]`);
+            if (card) card.remove();
+            appState.currentRenderedItems = (appState.currentRenderedItems || []).filter(it => {
+                const id = it.id?.videoId || (typeof it.id === 'string' ? it.id : null);
+                return id !== videoId;
+            });
+            showToast('הסרטון הוסתר מדף הבית (ניתן לשחזר בהגדרות > דף הבית)');
+        }
+
+        function blockChannelFromHome(channelId, channelTitle, event) {
+            if (event) event.stopPropagation();
+            if (!channelId && !channelTitle) return;
+            HomeFeedPrefs.blockChannel(channelId, channelTitle);
+            const cards = document.querySelectorAll('#resultsGrid .video-card');
+            cards.forEach(c => {
+                const vid = c.getAttribute('data-video-id');
+                const matched = (appState.currentRenderedItems || []).find(it => (it.id?.videoId || (typeof it.id === 'string' ? it.id : '')) === vid);
+                if (matched && HomeFeedPrefs.shouldHideOnHome(matched)) {
+                    c.remove();
+                }
+            });
+            appState.currentRenderedItems = (appState.currentRenderedItems || []).filter(it => !HomeFeedPrefs.shouldHideOnHome(it));
+            showToast(`הערוץ "${channelTitle || channelId}" הוסתר מדף הבית (ניתן לנהל בהגדרות)`);
+        }
+
         function toggleConfig() {
             const modal = document.getElementById('configModal');
             const opening = (modal.style.display !== 'flex');
             modal.style.display = opening ? 'flex' : 'none';
             if (opening) {
+                renderHomeFeedSettingsUI();
                 syncWinToggleLabels();
             }
         }
@@ -8609,6 +8980,12 @@
             safeSetLocalStorage('yt_show_dl_popup', String(appState.showDownloadPopup));
             DownloadHistoryManager.renderMiniPopup();
             safeSetLocalStorage('yt_theme', newTheme);
+            const curHomePrefs = HomeFeedPrefs.get();
+            curHomePrefs.disableAllRecommendations = Boolean(document.getElementById('homeDisableAllRecsCheckbox')?.checked);
+            curHomePrefs.excludeHistory = Boolean(document.getElementById('homeExcludeHistoryCheckbox')?.checked);
+            curHomePrefs.excludeLikedChannels = Boolean(document.getElementById('homeExcludeLikedChannelsCheckbox')?.checked);
+            curHomePrefs.excludeLikedPlaylists = Boolean(document.getElementById('homeExcludeLikedPlaylistsCheckbox')?.checked);
+            HomeFeedPrefs.save(curHomePrefs);
             
             applyTheme(newTheme);
             applyDefaultDownloadQualityToUI();
@@ -9174,7 +9551,9 @@
             }
             rawResumeItems.sort((a, b) => (b.updatedAt || b.time || 0) - (a.updatedAt || a.time || 0));
 
-            let resumeFormatted = rawResumeItems.map(item => {
+            const homePrefs = HomeFeedPrefs.get();
+
+            let resumeFormatted = rawResumeItems.filter(item => !HomeFeedPrefs.isVideoHidden(item?.details?.id)).map(item => {
                 const startIso = lookupVideoStartTimestamp(item.details.id, item.startedAt);
                 return {
                     id: { kind: 'youtube#video', videoId: item.details.id },
@@ -9209,6 +9588,9 @@
                             <button onclick="loadHomePage(true, 'recommended')" class="px-3.5 py-1.5 rounded-full border transition flex items-center gap-1.5 ${activeFilter === 'recommended' ? 'bg-blue-600 text-white border-blue-600' : ''}" style="${activeFilter !== 'recommended' ? 'background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);' : ''}">
                                 <i class="fas fa-wand-magic-sparkles text-purple-400"></i> מומלצים לפי הטעם שלך (${recCount})
                             </button>
+                            <button onclick="openHomeFeedSettings()" class="px-3 py-1.5 rounded-full border transition flex items-center gap-1.5 hover:border-purple-500" style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-color);" title="הגדרות סינון והצעות דף הבית">
+                                <i class="fas fa-sliders-h text-purple-400"></i> הגדרות דף הבית
+                            </button>
                         </div>
                     </div>
                 `;
@@ -9232,15 +9614,44 @@
                     }
                     return;
                 }
+                if (homePrefs.disableAllRecommendations) {
+                    updateHomeTitleUI(resumeFormatted.length, 0);
+                    const combined = activeFilter === 'recommended' ? [] : resumeFormatted;
+                    if (combined.length > 0) {
+                        renderResults(combined, true);
+                    } else {
+                        document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 flex flex-col items-center gap-3" style="color: var(--text-secondary);"><p class="opacity-70">הצעות דף הבית כבויות בהגדרות.</p><button onclick="openHomeFeedSettings()" class="px-4 py-2 rounded-full text-xs font-bold border transition hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);"><i class="fas fa-sliders-h ml-1 text-purple-400"></i> פתח הגדרות דף הבית</button></div>`;
+                        appState.currentRenderedItems = [];
+                    }
+                    return;
+                }
                 try {
-                    const recentSearches = JSON.parse(localStorage.getItem('yt_recent_searches') || '[]');
-                    const localHist = JSON.parse(localStorage.getItem('yt_local_history') || '[]');
-                    const seed = recentSearches[0] || localHist[0]?.channel || 'מוזיקה ישראלית';
-                    const recItems = await searchNoApiFallback(seed, 10);
-                    const filteredRec = recItems.filter(r => !resumeIdSet.has(r.id.videoId));
+                    const recentSearches = homePrefs.excludeHistory ? [] : JSON.parse(localStorage.getItem('yt_recent_searches') || '[]');
+                    const localHist = homePrefs.excludeHistory ? [] : JSON.parse(localStorage.getItem('yt_local_history') || '[]');
+                    const likesObjNoApi = LocalLikesManager.getLikes();
+                    const likedChNoApi = homePrefs.excludeLikedChannels ? [] : (likesObjNoApi.channels || []);
+                    const localSubsNoApi = homePrefs.excludeLikedChannels ? [] : LocalSubsManager.getSubs();
+                    const playlistsNoApi = homePrefs.excludeLikedPlaylists ? [] : Object.values(PlaylistManager.getPlaylists()).flat();
+                    const seedCandidates = [
+                        recentSearches[0],
+                        localHist[0]?.channel,
+                        likedChNoApi[0]?.title,
+                        localSubsNoApi[0]?.title,
+                        playlistsNoApi[0]?.channel
+                    ].filter(s => s && !HomeFeedPrefs.isChannelBlocked('', s));
+                    const seed = seedCandidates[0] || '';
+                    let filteredRec = [];
+                    if (seed) {
+                        const recItems = await searchNoApiFallback(seed, 12);
+                        filteredRec = recItems.filter(r => !resumeIdSet.has(r.id.videoId) && !HomeFeedPrefs.shouldHideOnHome(r));
+                    }
                     updateHomeTitleUI(resumeFormatted.length, filteredRec.length);
                     const combined = activeFilter === 'recommended' ? filteredRec : [...resumeFormatted, ...filteredRec];
                     if (combined.length > 0) renderResults(combined, true);
+                    else {
+                        document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-60" style="color: var(--text-secondary);">אין כרגע הצעות להצגה בהתאם להגדרות הסינון של דף הבית.</div>`;
+                        appState.currentRenderedItems = [];
+                    }
                 } catch (e) {
                     if (resumeFormatted.length === 0) {
                         document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50" style="color: var(--text-secondary);">מצב ללא מפתח API פעיל — חפש כל סרטון או הדבק קישור בשורת החיפוש למעלה.</div>`;
@@ -9308,124 +9719,138 @@
                     return;
                 }
 
-                const localHistory = JSON.parse(localStorage.getItem('yt_local_history') || '[]');
-                const watchedSet = new Set(localHistory.map(h => h.id));
-                const likesObj = LocalLikesManager.getLikes();
-                const likedVideos = likesObj.videos || [];
-                const likedChannels = likesObj.channels || [];
-                const localSubs = LocalSubsManager.getSubs();
-                const localPlSubs = LocalPlaylistSubsManager.getSubs();
-                const recentSearches = JSON.parse(localStorage.getItem('yt_recent_searches') || '[]');
-                const playlistsMap = PlaylistManager.getPlaylists();
-                const playlistVideos = Object.values(playlistsMap).flat();
-
-                const candidateVideoIds = [];
-                const addCandidateId = (vid) => {
-                    if (isValidVideoId(vid) && !resumeIdSet.has(vid) && !candidateVideoIds.includes(vid)) {
-                        candidateVideoIds.push(vid);
-                    }
-                };
-
-                const fetchTasks = [];
-
-                localSubs.slice(0, 4).forEach(sub => {
-                    if (sub.uploadsId) {
-                        fetchTasks.push(
-                            fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(sub.uploadsId)}&maxResults=4&key=${appState.apiKey}`)
-                                .then(r => r.json())
-                                .then(d => {
-                                    const ext = extractVideoUrlsAndIdsFromItems(d.items || []);
-                                    ext.ids.forEach(addCandidateId);
-                                }).catch(() => {})
-                        );
-                    }
-                });
-
-                localPlSubs.slice(0, 2).forEach(pl => {
-                    if (pl.id) {
-                        fetchTasks.push(
-                            fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(pl.id)}&maxResults=4&key=${appState.apiKey}`)
-                                .then(r => r.json())
-                                .then(d => {
-                                    const ext = extractVideoUrlsAndIdsFromItems(d.items || []);
-                                    ext.ids.forEach(addCandidateId);
-                                }).catch(() => {})
-                        );
-                    }
-                });
-
-                const personalSeeds = [];
-                const addSeed = (s) => {
-                    const clean = String(s || '').trim();
-                    if (clean && clean.length >= 2 && !personalSeeds.includes(clean)) {
-                        personalSeeds.push(clean);
-                    }
-                };
-
-                rawResumeItems.slice(0, 4).forEach(r => {
-                    if (r.details?.channel) addSeed(r.details.channel);
-                    else if (r.details?.title) addSeed(r.details.title.split(/[-|•()]/)[0]);
-                });
-                likedVideos.slice(0, 4).forEach(v => {
-                    if (v.channel) addSeed(v.channel);
-                    else if (v.title) addSeed(v.title.split(/[-|•()]/)[0]);
-                });
-                likedChannels.slice(0, 3).forEach(c => addSeed(c.title));
-                localSubs.slice(0, 3).forEach(s => addSeed(s.title));
-                recentSearches.slice(0, 3).forEach(q => addSeed(q));
-                localHistory.slice(0, 5).forEach(h => {
-                    if (h.channel) addSeed(h.channel);
-                    else if (h.title) addSeed(h.title.split(/[-|•()]/)[0]);
-                });
-                playlistVideos.slice(0, 3).forEach(pv => {
-                    if (pv.channel) addSeed(pv.channel);
-                });
-
-                if (appState.token) {
-                    const headers = { Authorization: `Bearer ${appState.token}` };
-                    fetchTasks.push(
-                        fetch(`https://www.googleapis.com/youtube/v3/activities?part=snippet,contentDetails&mine=true&maxResults=15&key=${appState.apiKey}`, { headers })
-                            .then(r => r.json())
-                            .then(d => {
-                                const ext = extractVideoUrlsAndIdsFromItems(d.items || []);
-                                ext.ids.forEach(addCandidateId);
-                            }).catch(() => {})
-                    );
-                }
-
-                const selectedSeeds = personalSeeds.slice(0, 3);
-                selectedSeeds.forEach(seedQuery => {
-                    const perSeedMax = Math.max(4, Math.ceil(appState.maxResults / Math.max(1, selectedSeeds.length)));
-                    fetchTasks.push(
-                        fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${perSeedMax}&q=${encodeURIComponent(seedQuery)}&key=${appState.apiKey}`)
-                            .then(r => r.json())
-                            .then(d => {
-                                (d.items || []).forEach(it => {
-                                    const vid = it.id?.videoId;
-                                    if (vid && !watchedSet.has(vid)) addCandidateId(vid);
-                                });
-                                (d.items || []).forEach(it => {
-                                    if (it.id?.videoId) addCandidateId(it.id.videoId);
-                                });
-                            }).catch(() => {})
-                    );
-                });
-
-                await Promise.all(fetchTasks);
-
                 let personalizedFormatted = [];
-                const targetIds = candidateVideoIds.slice(0, appState.maxResults);
-                if (targetIds.length > 0) {
-                    const statsRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${targetIds.join(',')}&key=${appState.apiKey}`);
-                    const statsData = await statsRes.json();
-                    if (statsData.items) {
-                        personalizedFormatted = statsData.items.map(item => ({
-                            id: { kind: 'youtube#video', videoId: item.id },
-                            videoUrl: `https://www.youtube.com/watch?v=${item.id}`,
-                            snippet: item.snippet,
-                            statistics: item.statistics,
-                            contentDetails: item.contentDetails
-                        }));
+
+                if (!homePrefs.disableAllRecommendations) {
+                    const localHistory = JSON.parse(localStorage.getItem('yt_local_history') || '[]');
+                    const watchedSet = new Set(localHistory.map(h => h.id));
+                    const likesObj = LocalLikesManager.getLikes();
+                    const likedVideos = likesObj.videos || [];
+                    const likedChannels = likesObj.channels || [];
+                    const likedPlaylists = likesObj.playlists || [];
+                    const localSubs = LocalSubsManager.getSubs();
+                    const localPlSubs = LocalPlaylistSubsManager.getSubs();
+                    const recentSearches = JSON.parse(localStorage.getItem('yt_recent_searches') || '[]');
+                    const playlistsMap = PlaylistManager.getPlaylists();
+                    const playlistVideos = Object.values(playlistsMap).flat();
+
+                    const candidateVideoIds = [];
+                    const addCandidateId = (vid) => {
+                        if (isValidVideoId(vid) && !resumeIdSet.has(vid) && !HomeFeedPrefs.isVideoHidden(vid) && !candidateVideoIds.includes(vid)) {
+                            candidateVideoIds.push(vid);
+                        }
+                    };
+
+                    const fetchTasks = [];
+
+                    if (!homePrefs.excludeLikedChannels) {
+                        localSubs.filter(sub => !HomeFeedPrefs.isChannelBlocked(sub.channelId || sub.id, sub.title)).slice(0, 4).forEach(sub => {
+                            if (sub.uploadsId) {
+                                fetchTasks.push(
+                                    fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(sub.uploadsId)}&maxResults=4&key=${appState.apiKey}`)
+                                        .then(r => r.json())
+                                        .then(d => {
+                                            const ext = extractVideoUrlsAndIdsFromItems(d.items || []);
+                                            ext.ids.forEach(addCandidateId);
+                                        }).catch(() => {})
+                                );
+                            }
+                        });
+                    }
+
+                    if (!homePrefs.excludeLikedPlaylists) {
+                        const plSources = [...localPlSubs, ...likedPlaylists].filter(pl => pl && pl.id);
+                        const seenPl = new Set();
+                        plSources.filter(pl => { if (seenPl.has(pl.id)) return false; seenPl.add(pl.id); return true; }).slice(0, 3).forEach(pl => {
+                            fetchTasks.push(
+                                fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(pl.id)}&maxResults=4&key=${appState.apiKey}`)
+                                    .then(r => r.json())
+                                    .then(d => {
+                                        const ext = extractVideoUrlsAndIdsFromItems(d.items || []);
+                                        ext.ids.forEach(addCandidateId);
+                                    }).catch(() => {})
+                            );
+                        });
+                    }
+
+                    const personalSeeds = [];
+                    const addSeed = (s) => {
+                        const clean = String(s || '').trim();
+                        if (clean && clean.length >= 2 && !HomeFeedPrefs.isChannelBlocked('', clean) && !personalSeeds.includes(clean)) {
+                            personalSeeds.push(clean);
+                        }
+                    };
+
+                    if (!homePrefs.excludeHistory) {
+                        rawResumeItems.slice(0, 4).forEach(r => {
+                            if (r.details?.channel) addSeed(r.details.channel);
+                            else if (r.details?.title) addSeed(r.details.title.split(/[-|•()]/)[0]);
+                        });
+                        recentSearches.slice(0, 3).forEach(q => addSeed(q));
+                        localHistory.slice(0, 5).forEach(h => {
+                            if (h.channel) addSeed(h.channel);
+                            else if (h.title) addSeed(h.title.split(/[-|•()]/)[0]);
+                        });
+                    }
+                    likedVideos.slice(0, 4).forEach(v => {
+                        if (v.channel) addSeed(v.channel);
+                        else if (v.title) addSeed(v.title.split(/[-|•()]/)[0]);
+                    });
+                    if (!homePrefs.excludeLikedChannels) {
+                        likedChannels.slice(0, 3).forEach(c => addSeed(c.title));
+                        localSubs.slice(0, 3).forEach(s => addSeed(s.title));
+                    }
+                    if (!homePrefs.excludeLikedPlaylists) {
+                        playlistVideos.slice(0, 3).forEach(pv => {
+                            if (pv.channel) addSeed(pv.channel);
+                        });
+                    }
+
+                    if (appState.token && !homePrefs.excludeHistory) {
+                        const headers = { Authorization: `Bearer ${appState.token}` };
+                        fetchTasks.push(
+                            fetch(`https://www.googleapis.com/youtube/v3/activities?part=snippet,contentDetails&mine=true&maxResults=15&key=${appState.apiKey}`, { headers })
+                                .then(r => r.json())
+                                .then(d => {
+                                    const ext = extractVideoUrlsAndIdsFromItems(d.items || []);
+                                    ext.ids.forEach(addCandidateId);
+                                }).catch(() => {})
+                        );
+                    }
+
+                    const selectedSeeds = personalSeeds.slice(0, 3);
+                    selectedSeeds.forEach(seedQuery => {
+                        const perSeedMax = Math.max(5, Math.ceil((appState.maxResults + 8) / Math.max(1, selectedSeeds.length)));
+                        fetchTasks.push(
+                            fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=${perSeedMax}&q=${encodeURIComponent(seedQuery)}&key=${appState.apiKey}`)
+                                .then(r => r.json())
+                                .then(d => {
+                                    (d.items || []).forEach(it => {
+                                        const vid = it.id?.videoId;
+                                        if (vid && !watchedSet.has(vid) && !HomeFeedPrefs.isChannelBlocked(it.snippet?.channelId, it.snippet?.channelTitle)) addCandidateId(vid);
+                                    });
+                                    (d.items || []).forEach(it => {
+                                        if (it.id?.videoId && !HomeFeedPrefs.isChannelBlocked(it.snippet?.channelId, it.snippet?.channelTitle)) addCandidateId(it.id.videoId);
+                                    });
+                                }).catch(() => {})
+                        );
+                    });
+
+                    await Promise.all(fetchTasks);
+
+                    const targetIds = candidateVideoIds.slice(0, Math.min(50, appState.maxResults + 15));
+                    if (targetIds.length > 0) {
+                        const statsRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${targetIds.join(',')}&key=${appState.apiKey}`);
+                        const statsData = await statsRes.json();
+                        if (statsData.items) {
+                            personalizedFormatted = statsData.items.map(item => ({
+                                id: { kind: 'youtube#video', videoId: item.id },
+                                videoUrl: `https://www.youtube.com/watch?v=${item.id}`,
+                                snippet: item.snippet,
+                                statistics: item.statistics,
+                                contentDetails: item.contentDetails
+                            })).filter(it => !HomeFeedPrefs.shouldHideOnHome(it)).slice(0, appState.maxResults);
+                        }
                     }
                 }
 
@@ -9437,8 +9862,11 @@
 
                 if (combinedHomeItems.length > 0) {
                     renderResults(combinedHomeItems, true);
+                } else if (homePrefs.disableAllRecommendations) {
+                    document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 flex flex-col items-center gap-3" style="color: var(--text-secondary);"><p class="opacity-70">הצעות דף הבית כבויות בהגדרות.</p><button onclick="openHomeFeedSettings()" class="px-4 py-2 rounded-full text-xs font-bold border transition hover:border-blue-500" style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-color);"><i class="fas fa-sliders-h ml-1 text-purple-400"></i> פתח הגדרות דף הבית</button></div>`;
+                    appState.currentRenderedItems = [];
                 } else {
-                    document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50" style="color: var(--text-secondary);">עדיין אין סרטונים בהמשך צפייה או בהיסטוריה האישית שלך.<br>חפש סרטון או התחל לצפות כדי שדף הבית יציג את המשך הצפייה והמלצות מותאמות עבורך.</div>`;
+                    document.getElementById('resultsGrid').innerHTML = `<div class="col-span-full text-center py-20 opacity-50" style="color: var(--text-secondary);">אין כרגע סרטונים להצגה בדף הבית בהתאם להגדרות הסינון שלך.<br>חפש סרטון או התאם את מקורות ההמלצות בהגדרות דף הבית.</div>`;
                     appState.currentRenderedItems = [];
                 }
             } catch (err) {
@@ -10178,6 +10606,7 @@
         }
 
         async function performSearch(loadMore, isHistoryNav = false) {
+            appState.isHomeView = false;
             let query = loadMore ? appState.query : document.getElementById('searchInput').value.trim();
             const rawOrder = document.getElementById('searchOrder')?.value || 'relevance';
             const apiOrder = (rawOrder === 'duration_desc' || rawOrder === 'duration_asc') ? 'relevance' : rawOrder;
@@ -10995,6 +11424,14 @@
                                         <i class="fas fa-download text-[10px]"></i>
                                     </button>
                                </div>
+                                ${appState.isHomeView ? `
+                                <button onclick="hideVideoFromHome('${videoId}', '${title}', event)" class="flex items-center gap-1 text-[10px] px-2.5 py-1.5 rounded-full transition w-fit border hover:border-red-500" title="הסתר סרטון זה מדף הבית" style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-color);">
+                                    <i class="fas fa-eye-slash"></i> הסתר סרטון זה
+                                </button>
+                                <button onclick="blockChannelFromHome('${escapeJsString(resolvedChannelId)}', '${safeChannel}', event)" class="flex items-center gap-1 text-[10px] px-2.5 py-1.5 rounded-full transition w-fit border hover:border-red-500" title="אל תציג סרטונים מערוץ זה בדף הבית" style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-color);">
+                                    <i class="fas fa-user-slash text-red-400"></i>
+                                </button>
+                                ` : ''}
                                 ${appState.searchContext === 'local_history' ? `
                                 <button onclick="removeFromLocalHistory('${videoId}', event)" class="flex items-center justify-center text-[10px] px-3 py-1.5 rounded-full transition w-fit border" title="הסר מההיסטוריה" style="background-color: rgba(153, 0, 0, 0.2); border-color: red; color: red;">
                                     <i class="fas fa-trash-alt"></i>
@@ -11040,6 +11477,7 @@
         }
 
         function setActiveNavItem(id) {
+            appState.isHomeView = (id === 'navHome');
             document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
             if(id) {
                 const navItem = document.getElementById(id);
