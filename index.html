@@ -7275,7 +7275,7 @@
                                     updatePipVolumeUI(pipVolume, true);
                                 }
                             } catch (e) {}
-                        }, 380);
+                        }, 220);
                     };
 
                     const ensurePipAudioAndPlay = (targetPlayer) => {
@@ -7362,9 +7362,11 @@
                             pipMount.insertBefore(div, pipVideoShield || pipOsdEl || null);
                         }
 
+                        // התחלה מיידית עם mute: 1 (0ms השהיה — כרום מאשר תמיד!) וביטול השתקה אוטומטי מיד ברגע שהניגון מתחיל
+                        pendingAutoUnmute = !pipUserMuted;
                         const pipVars = {
                             autoplay: 1,
-                            mute: pipUserMuted ? 1 : 0,
+                            mute: 1,
                             controls: 0,
                             modestbranding: 1,
                             iv_load_policy: 3,
@@ -7398,30 +7400,10 @@
                                             ifr.setAttribute('allowfullscreen', 'true');
                                             ifr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
                                         }
-                                        if (pipUserMuted) {
-                                            ev.target.mute();
-                                        } else {
-                                            ev.target.unMute();
-                                            ev.target.setVolume(pipVolume);
-                                        }
+                                        ev.target.mute();
                                         if (startSec > 0) ev.target.seekTo(startSec, true);
                                         ev.target.playVideo();
                                     } catch (e) {}
-
-                                    // בדיקה אחת בלבד אחרי 650ms: אם כרום חסם autoplay עם שמע, התחל מיד במצב מושתק ובטל השתקה אוטומטית ברגע שהניגון מתחיל!
-                                    clearPipAutoplayTimers();
-                                    autoplayCheckTimer = setTimeout(() => {
-                                        autoplayCheckTimer = null;
-                                        if (pipWin.closed || hasRestored || pipUserPaused || !ev.target) return;
-                                        try {
-                                            const st = typeof ev.target.getPlayerState === 'function' ? ev.target.getPlayerState() : -1;
-                                            if (st !== 1 && st !== 3) {
-                                                pendingAutoUnmute = !pipUserMuted;
-                                                if (typeof ev.target.mute === 'function') ev.target.mute();
-                                                if (typeof ev.target.playVideo === 'function') ev.target.playVideo();
-                                            }
-                                        } catch (e2) {}
-                                    }, 650);
                                     syncPipAndMainTick();
                                 },
                                 onStateChange: (ev) => {
