@@ -3038,11 +3038,10 @@
         }, true);
 
         function onPlayerStateChange(event) {
-            // בזמן ש-PiP פתוח או נפתח: אם ה-PiP מנגן קול בעצמו, השתק ועצור מיד את הנגן הראשי (אפס השמעה כפולה!)
+            // בזמן שחלון צף פתוח או נפתח: הנגן הראשי חייב להישאר מושהה בלבד (לא מנגן במקביל ולא עובר להשתקה!)
             if (appState.isOpeningPip || (pipWindowRef && !pipWindowRef.closed) || (popupWindowRef && !popupWindowRef.closed)) {
-                if (!appState.pipUsingFallbackAudio && event.data === 1 && ytPlayer) {
+                if ((event.data === 1 || event.data === 3) && ytPlayer) {
                     try {
-                        if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
                         if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
                     } catch (e) {}
                 }
@@ -6418,11 +6417,12 @@
                             } else if (target.startSeconds > 0) {
                                 event.target.seekTo(target.startSeconds, true);
                             }
-                            if (!appState.userChangedVolume) {
+                            if (!appState.userExplicitlyMuted) {
                                 if (typeof event.target.unMute === 'function') event.target.unMute();
-                                if (typeof event.target.setVolume === 'function') event.target.setVolume(100);
+                                const targetVol = Number.isFinite(appState.lastUserVolume) ? appState.lastUserVolume : 100;
+                                if (typeof event.target.setVolume === 'function') event.target.setVolume(targetVol);
                             }
-                            if (!appState.isVideoPaused) {
+                            if (!appState.isVideoPaused && !(pipWindowRef && !pipWindowRef.closed)) {
                                 event.target.playVideo();
                                 sendDirectPlayToMainIframe();
                             }
@@ -6674,19 +6674,16 @@
             const initialTimeSec = getCurrentPlaybackSeconds(videoId);
             savePlaybackTimeToResume(videoId, initialTimeSec, true);
 
-            // שמור על סשן השמע של הנגן הראשי פעיל בתוך מחוות הלחיצה של המשתמש כדי שכרום לא יחסום שמע במעבר לחלון צף!
+            // עצור מיד את הנגן הראשי (ללא השתקה!) כך שרק הנגן של החלון הצף ינגן וידאו ושמע — אפס התנגשות!
             const initialVideoIdAtPipOpen = videoId;
-            const initialVolume = (appState.userChangedVolume && ytPlayer && typeof ytPlayer.getVolume === 'function') ? Math.round(ytPlayer.getVolume()) : 100;
+            const initialVolume = (ytPlayer && typeof ytPlayer.getVolume === 'function') ? Math.round(ytPlayer.getVolume()) : (Number.isFinite(appState.lastUserVolume) ? appState.lastUserVolume : 100);
+            const initialMuted = (ytPlayer && typeof ytPlayer.isMuted === 'function') ? Boolean(ytPlayer.isMuted()) : Boolean(appState.userExplicitlyMuted);
             appState.isOpeningPip = true;
+            appState.pipUsingFallbackAudio = false;
             appState.isVideoPaused = false;
             if (ytPlayer) {
                 try {
-                    if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(initialVolume || 100);
-                    const curMainSt = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                    if (curMainSt !== 1 && typeof ytPlayer.playVideo === 'function') {
-                        ytPlayer.playVideo();
-                    }
+                    if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
                 } catch (e) {}
             }
 
@@ -6706,10 +6703,20 @@
                     });
                     pipWindowRef = pipWin;
                     appState.isOpeningPip = false;
-                    appState.pipUsingFallbackAudio = true;
+                    appState.pipUsingFallbackAudio = false;
+
+                    // ודא שוב שהנגן הראשי מושהה ולא רץ במקביל
+                    if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+                        try { ytPlayer.pauseVideo(); } catch (e) {}
+                    }
 
                     const initialTrackTitle = appState.currentVideoDetails?.title || 'YouTube';
                     const initialTrackChannel = appState.currentVideoDetails?.channel || '';
+                    const pipOriginParam = (window.location.origin && window.location.origin.startsWith('http'))
+                        ? `&origin=${encodeURIComponent(window.location.origin)}&widget_referrer=${encodeURIComponent(window.location.href)}`
+                        : '';
+                    const initialEmbedStart = Math.max(0, Math.floor(Number(initialTimeSec) || 0));
+                    const initialPipEmbedSrc = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&mute=${initialMuted ? 1 : 0}&controls=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1&rel=0&fs=0&playsinline=1&start=${initialEmbedStart}${pipOriginParam}`;
 
                     const doc = pipWin.document;
                     doc.open();
@@ -6989,7 +6996,7 @@
 </head>
 <body tabindex="-1">
     <div id="pipMount">
-        <div id="pipPlayerDiv"></div>
+        <iframe id="pipPlayerDiv" src="${initialPipEmbedSrc}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:100%;border:0;display:block;"></iframe>
         <div id="pipVideoShield" title="לחץ להפעלה או השהייה"></div>
         <div id="pipOsd"></div>
     </div>
@@ -7036,7 +7043,7 @@
                     let pipTotalDuration = appState.lastKnownDurationSec || parseDurationToSeconds(appState.currentVideoDetails?.duration || '') || 0;
                     let pipVolume = Number.isFinite(initialVolume) ? Math.min(100, Math.max(0, initialVolume)) : 100;
                     if (pipVolume < 15 && !appState.userChangedVolume) pipVolume = 100;
-                    let pipUserMuted = false;
+                    let pipUserMuted = Boolean(initialMuted);
                     let hasRestored = false;
                     let pipAdvancingLock = false;
                     let pipOsdTimer = null;
@@ -7122,13 +7129,12 @@
                     const applyPipVolumeValue = (newVol) => {
                         appState.userChangedVolume = true;
                         pipVolume = Math.min(100, Math.max(0, Math.round(newVol)));
-                        if (pipVolume > 0) pipUserMuted = false;
-                        if (appState.pipUsingFallbackAudio && ytPlayer) {
-                            try {
-                                if (pipVolume > 0 && typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                                if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
-                            } catch (err) {}
-                        } else if (pipYtPlayer && pipPlayerReady) {
+                        appState.lastUserVolume = pipVolume;
+                        if (pipVolume > 0) {
+                            pipUserMuted = false;
+                            appState.userExplicitlyMuted = false;
+                        }
+                        if (pipYtPlayer && pipPlayerReady) {
                             try {
                                 if (pipVolume > 0) pipYtPlayer.unMute();
                                 pipYtPlayer.setVolume(pipVolume);
@@ -7137,24 +7143,42 @@
                         updatePipVolumeUI(pipVolume, pipUserMuted || pipVolume === 0);
                     };
 
-                    const silenceMainPlayerForever = () => {
+                    const pauseMainPlayerOnly = () => {
                         appState.pipUsingFallbackAudio = false;
                         if (ytPlayer) {
                             try {
-                                if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
-                                if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                                const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                                if (mst === 1 || mst === 3) {
+                                    if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                                }
                             } catch (e) {}
                         }
                     };
 
+                    const ensurePipAudioAndPlay = (targetPlayer) => {
+                        if (!targetPlayer || pipWin.closed || hasRestored) return;
+                        try {
+                            if (!pipUserMuted) {
+                                if (typeof targetPlayer.unMute === 'function') targetPlayer.unMute();
+                                if (typeof targetPlayer.setVolume === 'function') targetPlayer.setVolume(pipVolume);
+                            }
+                            const st = typeof targetPlayer.getPlayerState === 'function' ? targetPlayer.getPlayerState() : -1;
+                            if (st !== 1 && st !== 2 && st !== 3 && typeof targetPlayer.playVideo === 'function') {
+                                targetPlayer.playVideo();
+                            }
+                        } catch (e) {}
+                    };
+
                     const syncPipAndMainTick = () => {
-                        if (pipWin.closed || hasRestored || !pipYtPlayer || !pipPlayerReady) return;
+                        if (pipWin.closed || hasRestored) return;
+                        // ודא תמיד שהנגן הראשי מושהה ולא מנגן במקביל לחלון הצף (בלי להשתיק אותו!)
+                        pauseMainPlayerOnly();
+                        if (!pipYtPlayer || !pipPlayerReady) return;
                         try {
                             const pState = typeof pipYtPlayer.getPlayerState === 'function' ? pipYtPlayer.getPlayerState() : -1;
                             const pTime = typeof pipYtPlayer.getCurrentTime === 'function' ? pipYtPlayer.getCurrentTime() : pipTrackedTime;
                             const pDur = typeof pipYtPlayer.getDuration === 'function' ? pipYtPlayer.getDuration() : 0;
-                            const pMuted = typeof pipYtPlayer.isMuted === 'function' ? pipYtPlayer.isMuted() : true;
-                            const pRate = typeof pipYtPlayer.getPlaybackRate === 'function' ? pipYtPlayer.getPlaybackRate() : 1;
+                            const pMuted = typeof pipYtPlayer.isMuted === 'function' ? pipYtPlayer.isMuted() : false;
 
                             updatePipPlayPauseUI(pState === 1);
 
@@ -7175,90 +7199,77 @@
                                 return;
                             }
 
-                            if (!pMuted) {
-                                if (appState.pipUsingFallbackAudio) {
-                                    silenceMainPlayerForever();
-                                } else if (ytPlayer && typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
-                                    silenceMainPlayerForever();
-                                }
-                                if (typeof pipYtPlayer.getVolume === 'function') {
-                                    const pv = Math.round(pipYtPlayer.getVolume());
-                                    if (!isNaN(pv) && pv !== pipVolume) {
-                                        pipVolume = pv;
-                                        updatePipVolumeUI(pipVolume, false);
-                                    }
-                                }
-                                return;
+                            // אם המשתמש לא השתיק ידנית, ודא שהנגן הצף לא עבר להשתקה
+                            if (!pipUserMuted && pMuted && pState === 1) {
+                                try {
+                                    if (typeof pipYtPlayer.unMute === 'function') pipYtPlayer.unMute();
+                                    if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume);
+                                } catch (e) {}
                             }
-
-                            if (pipUserMuted) {
-                                if (ytPlayer && typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
-                                    ytPlayer.pauseVideo();
-                                }
-                                return;
-                            }
-
-                            if (appState.pipUsingFallbackAudio && ytPlayer) {
-                                const mainData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
-                                const pipData = typeof pipYtPlayer.getVideoData === 'function' ? pipYtPlayer.getVideoData() : null;
-                                const mainVidId = mainData && mainData.video_id ? String(mainData.video_id) : '';
-                                const pipVidId = pipData && pipData.video_id ? String(pipData.video_id) : '';
-                                const adMismatch = Boolean((mainVidId && mainVidId !== videoId) || (pipVidId && pipVidId !== videoId));
-
-                                // אם המשתמש השהה במפורש (2) או שיש פרסומת לא תואמת — עצור את השמע; בזמן טעינה קצרה (-1/3) אל תפסיק את סשן השמע אלא רק השקט זמנית!
-                                if (pState === 2 || adMismatch) {
-                                    const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                                    if (mst === 1 && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
-                                    return;
-                                }
-                                if (pState !== 1) {
-                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(0);
-                                    return;
-                                }
-
-                                if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                                if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
-                                if (typeof ytPlayer.setPlaybackRate === 'function' && typeof ytPlayer.getPlaybackRate === 'function') {
-                                    if (ytPlayer.getPlaybackRate() !== pRate) ytPlayer.setPlaybackRate(pRate);
-                                }
-                                if (typeof ytPlayer.getCurrentTime === 'function' && typeof ytPlayer.seekTo === 'function') {
-                                    const mTime = ytPlayer.getCurrentTime() || 0;
-                                    const drift = Math.abs(mTime - pTime);
-                                    const nowMs = Date.now();
-                                    if (drift > 0.28 && (nowMs - lastSeekSyncMs > 700 || drift > 1.2)) {
-                                        lastSeekSyncMs = nowMs;
-                                        ytPlayer.seekTo(pTime, true);
-                                    }
-                                }
-                                const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                                if (mst !== 1 && typeof ytPlayer.playVideo === 'function') {
-                                    ytPlayer.playVideo();
-                                    sendDirectPlayToMainIframe();
+                            if (!pipUserMuted && !pMuted && typeof pipYtPlayer.getVolume === 'function') {
+                                const pv = Math.round(pipYtPlayer.getVolume());
+                                if (!isNaN(pv) && pv > 0 && pv !== pipVolume) {
+                                    pipVolume = pv;
+                                    appState.lastUserVolume = pv;
+                                    updatePipVolumeUI(pipVolume, false);
                                 }
                             }
                         } catch (e) {}
                     };
 
+                    const attachToExistingPipIframe = () => {
+                        if (pipWin.closed || !pipWin.YT || !pipWin.YT.Player) return;
+                        const existingEl = doc.getElementById('pipPlayerDiv');
+                        if (!existingEl || existingEl.tagName !== 'IFRAME') {
+                            createPipPlayer(videoId, initialTimeSec);
+                            return;
+                        }
+                        pipPlayerReady = false;
+                        pipYtPlayer = new pipWin.YT.Player('pipPlayerDiv', {
+                            events: {
+                                onReady: (ev) => {
+                                    pipPlayerReady = true;
+                                    pipWin.__pipPlayerInstance = ev.target;
+                                    pauseMainPlayerOnly();
+                                    ensurePipAudioAndPlay(ev.target);
+                                    [250, 750].forEach(d => {
+                                        setTimeout(() => ensurePipAudioAndPlay(ev.target), d);
+                                    });
+                                    syncPipAndMainTick();
+                                },
+                                onStateChange: (ev) => {
+                                    if (ev.data === 0) {
+                                        advanceToNextInPip();
+                                    } else {
+                                        syncPipAndMainTick();
+                                    }
+                                }
+                            }
+                        });
+                        pipWin.__pipPlayerInstance = pipYtPlayer;
+                    };
+
                     const createPipPlayer = (targetVidId, startSec) => {
                         if (pipWin.closed || !pipWin.YT || !pipWin.YT.Player) return;
                         try {
-                            if (pipYtPlayer && typeof pipYtPlayer.destroy === 'function') {
-                                pipYtPlayer.destroy();
-                            }
+                            if (pipYtPlayer && typeof pipYtPlayer.stopVideo === 'function') pipYtPlayer.stopVideo();
+                            if (pipYtPlayer && typeof pipYtPlayer.destroy === 'function') pipYtPlayer.destroy();
                         } catch (e) {}
                         pipYtPlayer = null;
                         pipWin.__pipPlayerInstance = null;
                         pipPlayerReady = false;
 
-                        if (pipMount && !doc.getElementById('pipPlayerDiv')) {
+                        const oldEl = doc.getElementById('pipPlayerDiv');
+                        if (oldEl && oldEl.parentNode) oldEl.parentNode.removeChild(oldEl);
+                        if (pipMount) {
                             const div = doc.createElement('div');
                             div.id = 'pipPlayerDiv';
-                            pipMount.insertBefore(div, pipOsdEl || null);
+                            pipMount.insertBefore(div, pipVideoShield || pipOsdEl || null);
                         }
 
                         const pipVars = {
                             autoplay: 1,
-                            mute: appState.pipUsingFallbackAudio ? 1 : 0,
+                            mute: pipUserMuted ? 1 : 0,
                             controls: 0,
                             modestbranding: 1,
                             iv_load_policy: 3,
@@ -7284,6 +7295,7 @@
                                 onReady: (ev) => {
                                     pipPlayerReady = true;
                                     pipWin.__pipPlayerInstance = ev.target;
+                                    pauseMainPlayerOnly();
                                     try {
                                         const ifr = ev.target.getIframe();
                                         if (ifr) {
@@ -7291,7 +7303,7 @@
                                             ifr.setAttribute('allowfullscreen', 'true');
                                             ifr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
                                         }
-                                        if (appState.pipUsingFallbackAudio) {
+                                        if (pipUserMuted) {
                                             ev.target.mute();
                                         } else {
                                             ev.target.unMute();
@@ -7299,6 +7311,9 @@
                                         }
                                         if (startSec > 0) ev.target.seekTo(startSec, true);
                                         ev.target.playVideo();
+                                        [250, 750].forEach(d => {
+                                            setTimeout(() => ensurePipAudioAndPlay(ev.target), d);
+                                        });
                                         syncPipAndMainTick();
                                     } catch (e) {}
                                 },
@@ -7317,7 +7332,7 @@
                     const initPipYtPlayer = () => {
                         if (pipPlayerInitialized || pipWin.closed || !pipWin.YT || !pipWin.YT.Player) return;
                         pipPlayerInitialized = true;
-                        createPipPlayer(videoId, initialTimeSec);
+                        attachToExistingPipIframe();
                     };
 
                     pipWin.__onPipYtApiReady = initPipYtPlayer;
@@ -7361,40 +7376,21 @@
                             if (mChEl) mChEl.innerText = targetV.channel || '';
                         } catch (e) {}
 
-                        // כשעוברים שיר בלחיצה מתוך החלון הצף: העבר את השמע מיד לנגן הצף עצמו (בזכות מחוות המשתמש ב-pipWin!) כדי שלא יושתק!
-                        const shouldUnmutePipNow = Boolean((fromUserGesture || !appState.pipUsingFallbackAudio) && !pipUserMuted);
-                        if (shouldUnmutePipNow) {
-                            silenceMainPlayerForever();
-                        } else if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
-                            try {
-                                ytPlayer.loadVideoById({ videoId: String(targetV.id), startSeconds: 0 });
-                                if (!pipUserMuted) {
-                                    if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
-                                    if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
-                                }
-                            } catch (e) {}
-                        } else {
-                            silenceMainPlayerForever();
-                        }
+                        // הנגן הראשי נשאר מושהה; רק הנגן הצף טוען ומנגן את הסרטון החדש עם שמע!
+                        pauseMainPlayerOnly();
+                        const shouldUnmutePipNow = !pipUserMuted;
 
-                        // טעינה ישירה מתוך ה-realm של pipWin, עם הפעלת שמע ישירה וגיבוי ליצירת נגן מחדש אם ה-video_id לא התחלף!
                         let loadedNative = false;
                         try {
                             if (typeof pipWin.__pipLoadVideoNative === 'function') {
                                 loadedNative = pipWin.__pipLoadVideoNative(String(targetV.id), shouldUnmutePipNow, pipVolume);
                             }
                         } catch (e) {}
-                        if (loadedNative && shouldUnmutePipNow) {
+                        if (loadedNative) {
                             [180, 500, 1000].forEach(d => {
                                 setTimeout(() => {
-                                    if (pipWin.closed || videoId !== String(targetV.id) || pipUserMuted) return;
-                                    try {
-                                        if (pipYtPlayer && typeof pipYtPlayer.unMute === 'function') {
-                                            pipYtPlayer.unMute();
-                                            if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume);
-                                        }
-                                    } catch (e) {}
+                                    if (pipWin.closed || hasRestored || videoId !== String(targetV.id)) return;
+                                    ensurePipAudioAndPlay(pipYtPlayer);
                                 }, d);
                             });
                         }
@@ -7473,22 +7469,19 @@
 
                     const togglePipPlayPause = () => {
                         if (!pipYtPlayer || !pipPlayerReady) return;
+                        pauseMainPlayerOnly();
                         try {
                             const st = pipYtPlayer.getPlayerState();
                             if (st === 1) {
                                 pipYtPlayer.pauseVideo();
-                                if (appState.pipUsingFallbackAudio && ytPlayer) ytPlayer.pauseVideo();
                                 updatePipPlayPauseUI(false);
                                 showPipOsd('⏸ מושהה');
                             } else {
-                                pipYtPlayer.playVideo();
-                                if (appState.pipUsingFallbackAudio && ytPlayer && !pipUserMuted) {
-                                    try {
-                                        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                                        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
-                                        if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
-                                    } catch (e2) {}
+                                if (!pipUserMuted) {
+                                    if (typeof pipYtPlayer.unMute === 'function') pipYtPlayer.unMute();
+                                    if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume);
                                 }
+                                pipYtPlayer.playVideo();
                                 updatePipPlayPauseUI(true);
                                 showPipOsd('▶ מנגן');
                             }
@@ -7497,12 +7490,8 @@
 
                     const togglePipMute = () => {
                         pipUserMuted = !pipUserMuted;
-                        if (appState.pipUsingFallbackAudio && ytPlayer) {
-                            try {
-                                if (pipUserMuted) ytPlayer.mute();
-                                else { ytPlayer.unMute(); ytPlayer.setVolume(pipVolume); }
-                            } catch (err) {}
-                        } else if (pipYtPlayer && pipPlayerReady) {
+                        appState.userExplicitlyMuted = pipUserMuted;
+                        if (pipYtPlayer && pipPlayerReady) {
                             try {
                                 if (pipUserMuted) pipYtPlayer.mute();
                                 else { pipYtPlayer.unMute(); pipYtPlayer.setVolume(pipVolume); }
@@ -7532,9 +7521,7 @@
                             if (pipYtPlayer && pipPlayerReady) {
                                 try { pipYtPlayer.seekTo(nextT, true); } catch (err) {}
                             }
-                            if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.seekTo === 'function') {
-                                try { ytPlayer.seekTo(nextT, true); } catch (err) {}
-                            }
+
                             showPipOsd(delta > 0 ? '+5 שניות' : '-5 שניות');
                             return;
                         }
@@ -7597,9 +7584,7 @@
                                 if (pipYtPlayer && pipPlayerReady) {
                                     try { pipYtPlayer.seekTo(targetSec, true); } catch (err) {}
                                 }
-                                if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.seekTo === 'function') {
-                                    try { ytPlayer.seekTo(targetSec, true); } catch (err) {}
-                                }
+
                                 savePlaybackTimeToResume(videoId, targetSec, true);
                                 showPipOsd(formatPipClock(targetSec));
                             }
@@ -7659,10 +7644,18 @@
                         }
 
                         let exactTime = pipTrackedTime;
+                        const finalVol = pipVolume || 100;
+                        const wasMutedInPip = Boolean(pipUserMuted);
+                        appState.lastUserVolume = finalVol;
+                        appState.userExplicitlyMuted = wasMutedInPip;
+
                         try {
                             if (pipYtPlayer && typeof pipYtPlayer.getCurrentTime === 'function') {
                                 const t = pipYtPlayer.getCurrentTime();
                                 if (typeof t === 'number' && t > 0) exactTime = t;
+                            }
+                            if (pipYtPlayer && typeof pipYtPlayer.stopVideo === 'function') {
+                                pipYtPlayer.stopVideo();
                             }
                             if (pipYtPlayer && typeof pipYtPlayer.destroy === 'function') {
                                 pipYtPlayer.destroy();
@@ -7692,12 +7685,31 @@
 
                         const mainVidIdNow = (ytPlayer && typeof ytPlayer.getVideoData === 'function' && ytPlayer.getVideoData()?.video_id) || '';
                         if (videoId === initialVideoIdAtPipOpen && ytPlayer && ytPlayerReady && mainVidIdNow === videoId && typeof ytPlayer.seekTo === 'function') {
+                            const resumeMainNow = () => {
+                                if (appState.isVideoPaused || (pipWindowRef && !pipWindowRef.closed) || !ytPlayer) return;
+                                try {
+                                    if (wasMutedInPip) {
+                                        if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+                                    } else {
+                                        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(finalVol);
+                                    }
+                                    const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                                    if (mst !== 1 && mst !== 3 && typeof ytPlayer.playVideo === 'function') {
+                                        ytPlayer.playVideo();
+                                        sendDirectPlayToMainIframe();
+                                    }
+                                } catch (e) {}
+                            };
                             try {
-                                if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                                if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume || 100);
+                                if (!wasMutedInPip) {
+                                    if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(finalVol);
+                                }
                                 ytPlayer.seekTo(finalResumeSec, true);
                                 ytPlayer.playVideo();
                                 sendDirectPlayToMainIframe();
+                                [250, 750].forEach(d => setTimeout(resumeMainNow, d));
                                 return;
                             } catch (e) {}
                         }
