@@ -7048,6 +7048,21 @@
                 window.__onPipYtApiReady();
             }
         };
+        window.__pipUnmuteNative = function(vol) {
+            try {
+                if (window.__pipPlayerInstance) {
+                    if (typeof window.__pipPlayerInstance.unMute === 'function') window.__pipPlayerInstance.unMute();
+                    if (typeof window.__pipPlayerInstance.setVolume === 'function' && typeof vol === 'number') {
+                        window.__pipPlayerInstance.setVolume(vol);
+                    }
+                    if (typeof window.__pipPlayerInstance.playVideo === 'function') {
+                        window.__pipPlayerInstance.playVideo();
+                    }
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        };
         window.__pipLoadVideoNative = function(vidId, shouldUnmute, vol) {
             try {
                 if (window.__pipPlayerInstance && typeof window.__pipPlayerInstance.loadVideoById === 'function') {
@@ -7235,24 +7250,43 @@
 
                     let autoplayCheckTimer = null;
                     let unmuteVerifyTimer = null;
+                    let autoClickUnmuteTimer = null;
+                    let autoClickUnmuteAttempted = false;
                     let pipUserPaused = false;
 
                     const clearPipAutoplayTimers = () => {
                         if (autoplayCheckTimer) { clearTimeout(autoplayCheckTimer); autoplayCheckTimer = null; }
                         if (unmuteVerifyTimer) { clearTimeout(unmuteVerifyTimer); unmuteVerifyTimer = null; }
+                        if (autoClickUnmuteTimer) { clearTimeout(autoClickUnmuteTimer); autoClickUnmuteTimer = null; }
                     };
 
                     const setPipUnmutePillVisible = (show) => {
                         pipChromeForcedMute = Boolean(show);
                         if (pipUnmutePill) pipUnmutePill.classList.toggle('show', Boolean(show));
+                        if (show && !autoClickUnmuteAttempted && !pipUserMuted && !pipUserPaused) {
+                            autoClickUnmuteAttempted = true;
+                            if (autoClickUnmuteTimer) clearTimeout(autoClickUnmuteTimer);
+                            autoClickUnmuteTimer = setTimeout(() => {
+                                autoClickUnmuteTimer = null;
+                                if (pipWin.closed || hasRestored || pipUserMuted || pipUserPaused || !pipChromeForcedMute) return;
+                                try {
+                                    if (pipUnmutePill) pipUnmutePill.click();
+                                } catch (e) {}
+                            }, 1000);
+                        }
                     };
 
                     const tryUnmuteAfterAutoplayStart = (targetPlayer) => {
                         if (!targetPlayer || pipWin.closed || hasRestored || pipUserMuted) return;
                         pendingAutoUnmute = false;
                         try {
-                            if (typeof targetPlayer.unMute === 'function') targetPlayer.unMute();
-                            if (typeof targetPlayer.setVolume === 'function') targetPlayer.setVolume(pipVolume);
+                            if (typeof pipWin.__pipUnmuteNative === 'function') {
+                                pipWin.__pipUnmuteNative(pipVolume || 100);
+                            } else {
+                                if (typeof targetPlayer.unMute === 'function') targetPlayer.unMute();
+                                if (typeof targetPlayer.setVolume === 'function') targetPlayer.setVolume(pipVolume || 100);
+                                if (typeof targetPlayer.playVideo === 'function') targetPlayer.playVideo();
+                            }
                         } catch (e) {}
                         if (unmuteVerifyTimer) clearTimeout(unmuteVerifyTimer);
                         unmuteVerifyTimer = setTimeout(() => {
@@ -7265,7 +7299,6 @@
                                     setPipUnmutePillVisible(false);
                                     updatePipVolumeUI(pipVolume, false);
                                 } else if (st !== 1 && st !== 3) {
-                                    // כרום השהה כי אסר ביטול השתקה אוטומטי בחלון חדש — חזור מיד לניגון מושתק + כפתור לחיצה אחת לשמע
                                     if (typeof targetPlayer.mute === 'function') targetPlayer.mute();
                                     if (typeof targetPlayer.playVideo === 'function') targetPlayer.playVideo();
                                     setPipUnmutePillVisible(true);
@@ -7275,7 +7308,7 @@
                                     updatePipVolumeUI(pipVolume, true);
                                 }
                             } catch (e) {}
-                        }, 220);
+                        }, 240);
                     };
 
                     const ensurePipAudioAndPlay = (targetPlayer) => {
@@ -7343,6 +7376,7 @@
                         if (pipWin.closed || !pipWin.YT || !pipWin.YT.Player) return;
                         clearPipAutoplayTimers();
                         pendingAutoUnmute = false;
+                        autoClickUnmuteAttempted = false;
                         pipUserPaused = false;
                         setPipUnmutePillVisible(false);
 
@@ -7657,26 +7691,51 @@
                     pipWin.addEventListener('blur', () => {
                         setTimeout(reclaimPipFocus, 140);
                     });
-                    const unlockPipAudioOnClick = () => {
+                    const unlockPipAudioOnClick = (isAutoRetry = false) => {
                         pipUserMuted = false;
                         appState.userExplicitlyMuted = false;
+                        if (autoClickUnmuteTimer) { clearTimeout(autoClickUnmuteTimer); autoClickUnmuteTimer = null; }
                         setPipUnmutePillVisible(false);
                         if (pipYtPlayer && pipPlayerReady) {
                             try {
-                                if (typeof pipYtPlayer.unMute === 'function') pipYtPlayer.unMute();
-                                if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume || 100);
-                                if (typeof pipYtPlayer.playVideo === 'function') pipYtPlayer.playVideo();
+                                if (typeof pipWin.__pipUnmuteNative === 'function') {
+                                    pipWin.__pipUnmuteNative(pipVolume || 100);
+                                } else {
+                                    if (typeof pipYtPlayer.unMute === 'function') pipYtPlayer.unMute();
+                                    if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume || 100);
+                                    if (typeof pipYtPlayer.playVideo === 'function') pipYtPlayer.playVideo();
+                                }
                             } catch (e) {}
                         }
-
                         updatePipVolumeUI(pipVolume || 100, false);
-                        showPipOsd(`🔊 ${pipVolume || 100}%`);
+                        if (!isAutoRetry) {
+                            showPipOsd(`🔊 ${pipVolume || 100}%`);
+                        } else {
+                            setTimeout(() => {
+                                if (pipWin.closed || hasRestored || pipUserMuted || pipUserPaused || !pipYtPlayer) return;
+                                try {
+                                    const st = typeof pipYtPlayer.getPlayerState === 'function' ? pipYtPlayer.getPlayerState() : -1;
+                                    const isM = typeof pipYtPlayer.isMuted === 'function' ? pipYtPlayer.isMuted() : false;
+                                    if (st === 1 && !isM) {
+                                        setPipUnmutePillVisible(false);
+                                        updatePipVolumeUI(pipVolume || 100, false);
+                                    } else {
+                                        if (st !== 1 && st !== 3) {
+                                            if (typeof pipYtPlayer.mute === 'function') pipYtPlayer.mute();
+                                            if (typeof pipYtPlayer.playVideo === 'function') pipYtPlayer.playVideo();
+                                        }
+                                        setPipUnmutePillVisible(true);
+                                        updatePipVolumeUI(pipVolume || 100, true);
+                                    }
+                                } catch (e) {}
+                            }, 280);
+                        }
                     };
                     if (pipUnmutePill) {
                         pipUnmutePill.addEventListener('click', (ev) => {
                             ev.preventDefault();
                             ev.stopPropagation();
-                            unlockPipAudioOnClick();
+                            unlockPipAudioOnClick(!ev.isTrusted);
                         });
                     }
                     if (pipVideoShield) {
