@@ -3038,10 +3038,11 @@
         }, true);
 
         function onPlayerStateChange(event) {
-            // בזמן שחלון צף פתוח או נפתח: הנגן הראשי חייב להישאר מושהה בלבד (לא מנגן במקביל ולא עובר להשתקה!)
+            // בזמן ש-PiP פתוח או נפתח: אם ה-PiP כבר מנגן קול בעצמו (!pipUsingFallbackAudio), עצור את הנגן הראשי למניעת כפילות
             if (appState.isOpeningPip || (pipWindowRef && !pipWindowRef.closed) || (popupWindowRef && !popupWindowRef.closed)) {
-                if ((event.data === 1 || event.data === 3) && ytPlayer) {
+                if (!appState.pipUsingFallbackAudio && event.data === 1 && ytPlayer) {
                     try {
+                        if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
                         if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
                     } catch (e) {}
                 }
@@ -6751,16 +6752,23 @@
             const initialTimeSec = getCurrentPlaybackSeconds(videoId);
             savePlaybackTimeToResume(videoId, initialTimeSec, true);
 
-            // עצור מיד את הנגן הראשי (ללא השתקה!) כך שרק הנגן של החלון הצף ינגן וידאו ושמע — אפס התנגשות!
+            // שמור על סשן השמע של הנגן הראשי פתוח בתוך מחוות הלחיצה כדי שהשמע יפעל מיד בחלון הצף בלי השתקה ובלי לחיצות נוספות!
             const initialVideoIdAtPipOpen = videoId;
-            const initialVolume = (ytPlayer && typeof ytPlayer.getVolume === 'function') ? Math.round(ytPlayer.getVolume()) : (Number.isFinite(appState.lastUserVolume) ? appState.lastUserVolume : 100);
+            const initialVolume = (appState.userChangedVolume && ytPlayer && typeof ytPlayer.getVolume === 'function') ? Math.round(ytPlayer.getVolume()) : (Number.isFinite(appState.lastUserVolume) ? appState.lastUserVolume : 100);
             const initialMuted = (ytPlayer && typeof ytPlayer.isMuted === 'function') ? Boolean(ytPlayer.isMuted()) : Boolean(appState.userExplicitlyMuted);
             appState.isOpeningPip = true;
-            appState.pipUsingFallbackAudio = false;
+            appState.pipUsingFallbackAudio = true;
             appState.isVideoPaused = false;
             if (ytPlayer) {
                 try {
-                    if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                    if (!initialMuted) {
+                        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(initialVolume || 100);
+                    }
+                    const curMainSt = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                    if (curMainSt !== 1 && typeof ytPlayer.playVideo === 'function') {
+                        ytPlayer.playVideo();
+                    }
                 } catch (e) {}
             }
 
@@ -6780,12 +6788,7 @@
                     });
                     pipWindowRef = pipWin;
                     appState.isOpeningPip = false;
-                    appState.pipUsingFallbackAudio = false;
-
-                    // ודא שוב שהנגן הראשי מושהה ולא רץ במקביל
-                    if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-                        try { ytPlayer.pauseVideo(); } catch (e) {}
-                    }
+                    appState.pipUsingFallbackAudio = true;
 
                     const initialTrackTitle = appState.currentVideoDetails?.title || 'YouTube';
                     const initialTrackChannel = appState.currentVideoDetails?.channel || '';
@@ -6808,8 +6811,6 @@
         #pipVideoShield { position: absolute; inset: 0; z-index: 20; background: transparent; cursor: pointer; }
         #pipOsd { pointer-events: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 40; padding: 7px 14px; border-radius: 12px; background: rgba(0,0,0,0.82); color: #fff; font-weight: 600; font-size: 13px; border: 1px solid rgba(255,255,255,0.16); backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.15s; max-width: 85%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #pipOsd.show { opacity: 1; }
-        #pipUnmutePill { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 35; padding: 6px 14px; border-radius: 999px; background: rgba(239, 68, 68, 0.92); color: #fff; font-weight: 700; font-size: 12px; border: 1px solid rgba(255,255,255,0.28); box-shadow: 0 4px 14px rgba(0,0,0,0.5); cursor: pointer; display: none; align-items: center; gap: 6px; white-space: nowrap; }
-        #pipUnmutePill.show { display: inline-flex; }
 
         /* YouTube-style Red Progress Bar + Time Strip */
         .pip-progress-strip {
@@ -7048,21 +7049,6 @@
                 window.__onPipYtApiReady();
             }
         };
-        window.__pipUnmuteNative = function(vol) {
-            try {
-                if (window.__pipPlayerInstance) {
-                    if (typeof window.__pipPlayerInstance.unMute === 'function') window.__pipPlayerInstance.unMute();
-                    if (typeof window.__pipPlayerInstance.setVolume === 'function' && typeof vol === 'number') {
-                        window.__pipPlayerInstance.setVolume(vol);
-                    }
-                    if (typeof window.__pipPlayerInstance.playVideo === 'function') {
-                        window.__pipPlayerInstance.playVideo();
-                    }
-                    return true;
-                }
-            } catch (e) {}
-            return false;
-        };
         window.__pipLoadVideoNative = function(vidId, shouldUnmute, vol) {
             try {
                 if (window.__pipPlayerInstance && typeof window.__pipPlayerInstance.loadVideoById === 'function') {
@@ -7087,7 +7073,6 @@
     <div id="pipMount">
         <div id="pipPlayerDiv"></div>
         <div id="pipVideoShield" title="לחץ להפעלה או השהייה"></div>
-        <button type="button" id="pipUnmutePill">🔊 לחץ להפעלת שמע</button>
         <div id="pipOsd"></div>
     </div>
     <div class="pip-progress-strip" dir="ltr">
@@ -7150,10 +7135,7 @@
                     const pipTrackTitleEl = doc.getElementById('pipTrackTitle');
                     const pipTrackChannelEl = doc.getElementById('pipTrackChannel');
                     const pipVideoShield = doc.getElementById('pipVideoShield');
-                    const pipUnmutePill = doc.getElementById('pipUnmutePill');
                     const pipProgressHit = doc.getElementById('pipProgressHit');
-                    let pendingAutoUnmute = false;
-                    let pipChromeForcedMute = false;
                     const pipProgressFill = doc.getElementById('pipProgressFill');
                     const pipTimeReadout = doc.getElementById('pipTimeReadout');
                     let isDraggingPipSeek = false;
@@ -7227,7 +7209,12 @@
                             pipUserMuted = false;
                             appState.userExplicitlyMuted = false;
                         }
-                        if (pipYtPlayer && pipPlayerReady) {
+                        if (appState.pipUsingFallbackAudio && ytPlayer) {
+                            try {
+                                if (pipVolume > 0 && typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                            } catch (err) {}
+                        } else if (pipYtPlayer && pipPlayerReady) {
                             try {
                                 if (pipVolume > 0) pipYtPlayer.unMute();
                                 pipYtPlayer.setVolume(pipVolume);
@@ -7236,105 +7223,24 @@
                         updatePipVolumeUI(pipVolume, pipUserMuted || pipVolume === 0);
                     };
 
-                    const pauseMainPlayerOnly = () => {
+                    const silenceMainPlayerForever = () => {
                         appState.pipUsingFallbackAudio = false;
                         if (ytPlayer) {
                             try {
-                                const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
-                                if (mst === 1 || mst === 3) {
-                                    if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
-                                }
+                                if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+                                if (typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
                             } catch (e) {}
                         }
-                    };
-
-                    let autoplayCheckTimer = null;
-                    let unmuteVerifyTimer = null;
-                    let autoClickUnmuteTimer = null;
-                    let autoClickUnmuteAttempted = false;
-                    let pipUserPaused = false;
-
-                    const clearPipAutoplayTimers = () => {
-                        if (autoplayCheckTimer) { clearTimeout(autoplayCheckTimer); autoplayCheckTimer = null; }
-                        if (unmuteVerifyTimer) { clearTimeout(unmuteVerifyTimer); unmuteVerifyTimer = null; }
-                        if (autoClickUnmuteTimer) { clearTimeout(autoClickUnmuteTimer); autoClickUnmuteTimer = null; }
-                    };
-
-                    const setPipUnmutePillVisible = (show) => {
-                        pipChromeForcedMute = Boolean(show);
-                        if (pipUnmutePill) pipUnmutePill.classList.toggle('show', Boolean(show));
-                        if (show && !autoClickUnmuteAttempted && !pipUserMuted && !pipUserPaused) {
-                            autoClickUnmuteAttempted = true;
-                            if (autoClickUnmuteTimer) clearTimeout(autoClickUnmuteTimer);
-                            autoClickUnmuteTimer = setTimeout(() => {
-                                autoClickUnmuteTimer = null;
-                                if (pipWin.closed || hasRestored || pipUserMuted || pipUserPaused || !pipChromeForcedMute) return;
-                                try {
-                                    if (pipUnmutePill) pipUnmutePill.click();
-                                } catch (e) {}
-                            }, 1000);
-                        }
-                    };
-
-                    const tryUnmuteAfterAutoplayStart = (targetPlayer) => {
-                        if (!targetPlayer || pipWin.closed || hasRestored || pipUserMuted) return;
-                        pendingAutoUnmute = false;
-                        try {
-                            if (typeof pipWin.__pipUnmuteNative === 'function') {
-                                pipWin.__pipUnmuteNative(pipVolume || 100);
-                            } else {
-                                if (typeof targetPlayer.unMute === 'function') targetPlayer.unMute();
-                                if (typeof targetPlayer.setVolume === 'function') targetPlayer.setVolume(pipVolume || 100);
-                                if (typeof targetPlayer.playVideo === 'function') targetPlayer.playVideo();
-                            }
-                        } catch (e) {}
-                        if (unmuteVerifyTimer) clearTimeout(unmuteVerifyTimer);
-                        unmuteVerifyTimer = setTimeout(() => {
-                            unmuteVerifyTimer = null;
-                            if (!targetPlayer || pipWin.closed || hasRestored || pipUserMuted || pipUserPaused) return;
-                            try {
-                                const st = typeof targetPlayer.getPlayerState === 'function' ? targetPlayer.getPlayerState() : -1;
-                                const isM = typeof targetPlayer.isMuted === 'function' ? targetPlayer.isMuted() : false;
-                                if (st === 1 && !isM) {
-                                    setPipUnmutePillVisible(false);
-                                    updatePipVolumeUI(pipVolume, false);
-                                } else if (st !== 1 && st !== 3) {
-                                    if (typeof targetPlayer.mute === 'function') targetPlayer.mute();
-                                    if (typeof targetPlayer.playVideo === 'function') targetPlayer.playVideo();
-                                    setPipUnmutePillVisible(true);
-                                    updatePipVolumeUI(pipVolume, true);
-                                } else if (isM) {
-                                    setPipUnmutePillVisible(true);
-                                    updatePipVolumeUI(pipVolume, true);
-                                }
-                            } catch (e) {}
-                        }, 240);
-                    };
-
-                    const ensurePipAudioAndPlay = (targetPlayer) => {
-                        if (!targetPlayer || pipWin.closed || hasRestored || pipUserPaused) return;
-                        try {
-                            if (!pipUserMuted && !pipChromeForcedMute && !pendingAutoUnmute) {
-                                if (typeof targetPlayer.unMute === 'function') targetPlayer.unMute();
-                                if (typeof targetPlayer.setVolume === 'function') targetPlayer.setVolume(pipVolume);
-                            }
-                            const st = typeof targetPlayer.getPlayerState === 'function' ? targetPlayer.getPlayerState() : -1;
-                            if (st !== 1 && st !== 2 && st !== 3 && typeof targetPlayer.playVideo === 'function') {
-                                targetPlayer.playVideo();
-                            }
-                        } catch (e) {}
                     };
 
                     const syncPipAndMainTick = () => {
-                        if (pipWin.closed || hasRestored) return;
-                        // ודא תמיד שהנגן הראשי מושהה ולא מנגן במקביל לחלון הצף (בלי להשתיק אותו!)
-                        pauseMainPlayerOnly();
-                        if (!pipYtPlayer || !pipPlayerReady) return;
+                        if (pipWin.closed || hasRestored || !pipYtPlayer || !pipPlayerReady) return;
                         try {
                             const pState = typeof pipYtPlayer.getPlayerState === 'function' ? pipYtPlayer.getPlayerState() : -1;
                             const pTime = typeof pipYtPlayer.getCurrentTime === 'function' ? pipYtPlayer.getCurrentTime() : pipTrackedTime;
                             const pDur = typeof pipYtPlayer.getDuration === 'function' ? pipYtPlayer.getDuration() : 0;
-                            const pMuted = typeof pipYtPlayer.isMuted === 'function' ? pipYtPlayer.isMuted() : false;
+                            const pMuted = typeof pipYtPlayer.isMuted === 'function' ? pipYtPlayer.isMuted() : true;
+                            const pRate = typeof pipYtPlayer.getPlaybackRate === 'function' ? pipYtPlayer.getPlaybackRate() : 1;
 
                             updatePipPlayPauseUI(pState === 1);
 
@@ -7351,22 +7257,69 @@
                             }
 
                             if (pState === 0) {
-                                advanceToNextInPip();
+                                advanceToNextInPip(false);
                                 return;
                             }
 
-                            if (!pipUserMuted && !pipChromeForcedMute && !pendingAutoUnmute && pMuted && pState === 1) {
-                                try {
-                                    if (typeof pipYtPlayer.unMute === 'function') pipYtPlayer.unMute();
-                                    if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume);
-                                } catch (e) {}
+                            if (!pMuted) {
+                                if (appState.pipUsingFallbackAudio) {
+                                    silenceMainPlayerForever();
+                                } else if (ytPlayer && typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
+                                    silenceMainPlayerForever();
+                                }
+                                if (typeof pipYtPlayer.getVolume === 'function') {
+                                    const pv = Math.round(pipYtPlayer.getVolume());
+                                    if (!isNaN(pv) && pv !== pipVolume) {
+                                        pipVolume = pv;
+                                        appState.lastUserVolume = pv;
+                                        updatePipVolumeUI(pipVolume, false);
+                                    }
+                                }
+                                return;
                             }
-                            if (!pipUserMuted && !pMuted && typeof pipYtPlayer.getVolume === 'function') {
-                                const pv = Math.round(pipYtPlayer.getVolume());
-                                if (!isNaN(pv) && pv > 0 && pv !== pipVolume) {
-                                    pipVolume = pv;
-                                    appState.lastUserVolume = pv;
-                                    updatePipVolumeUI(pipVolume, false);
+
+                            if (pipUserMuted) {
+                                if (ytPlayer && typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1) {
+                                    ytPlayer.pauseVideo();
+                                }
+                                return;
+                            }
+
+                            if (appState.pipUsingFallbackAudio && ytPlayer) {
+                                const mainData = typeof ytPlayer.getVideoData === 'function' ? ytPlayer.getVideoData() : null;
+                                const pipData = typeof pipYtPlayer.getVideoData === 'function' ? pipYtPlayer.getVideoData() : null;
+                                const mainVidId = mainData && mainData.video_id ? String(mainData.video_id) : '';
+                                const pipVidId = pipData && pipData.video_id ? String(pipData.video_id) : '';
+                                const adMismatch = Boolean((mainVidId && mainVidId !== videoId) || (pipVidId && pipVidId !== videoId));
+
+                                if (pState === 2 || adMismatch) {
+                                    const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                                    if (mst === 1 && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+                                    return;
+                                }
+                                if (pState !== 1) {
+                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(0);
+                                    return;
+                                }
+
+                                if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                                if (typeof ytPlayer.setPlaybackRate === 'function' && typeof ytPlayer.getPlaybackRate === 'function') {
+                                    if (ytPlayer.getPlaybackRate() !== pRate) ytPlayer.setPlaybackRate(pRate);
+                                }
+                                if (typeof ytPlayer.getCurrentTime === 'function' && typeof ytPlayer.seekTo === 'function') {
+                                    const mTime = ytPlayer.getCurrentTime() || 0;
+                                    const drift = Math.abs(mTime - pTime);
+                                    const nowMs = Date.now();
+                                    if (drift > 0.30 && (nowMs - lastSeekSyncMs > 700 || drift > 1.2)) {
+                                        lastSeekSyncMs = nowMs;
+                                        ytPlayer.seekTo(pTime, true);
+                                    }
+                                }
+                                const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
+                                if (mst !== 1 && typeof ytPlayer.playVideo === 'function') {
+                                    ytPlayer.playVideo();
+                                    sendDirectPlayToMainIframe();
                                 }
                             }
                         } catch (e) {}
@@ -7374,15 +7327,10 @@
 
                     const createPipPlayer = (targetVidId, startSec) => {
                         if (pipWin.closed || !pipWin.YT || !pipWin.YT.Player) return;
-                        clearPipAutoplayTimers();
-                        pendingAutoUnmute = false;
-                        autoClickUnmuteAttempted = false;
-                        pipUserPaused = false;
-                        setPipUnmutePillVisible(false);
-
                         try {
-                            if (pipYtPlayer && typeof pipYtPlayer.stopVideo === 'function') pipYtPlayer.stopVideo();
-                            if (pipYtPlayer && typeof pipYtPlayer.destroy === 'function') pipYtPlayer.destroy();
+                            if (pipYtPlayer && typeof pipYtPlayer.destroy === 'function') {
+                                pipYtPlayer.destroy();
+                            }
                         } catch (e) {}
                         pipYtPlayer = null;
                         pipWin.__pipPlayerInstance = null;
@@ -7396,11 +7344,9 @@
                             pipMount.insertBefore(div, pipVideoShield || pipOsdEl || null);
                         }
 
-                        // התחלה מיידית עם mute: 1 (0ms השהיה — כרום מאשר תמיד!) וביטול השתקה אוטומטי מיד ברגע שהניגון מתחיל
-                        pendingAutoUnmute = !pipUserMuted;
                         const pipVars = {
                             autoplay: 1,
-                            mute: 1,
+                            mute: appState.pipUsingFallbackAudio ? 1 : (pipUserMuted ? 1 : 0),
                             controls: 0,
                             modestbranding: 1,
                             iv_load_policy: 3,
@@ -7426,7 +7372,6 @@
                                 onReady: (ev) => {
                                     pipPlayerReady = true;
                                     pipWin.__pipPlayerInstance = ev.target;
-                                    pauseMainPlayerOnly();
                                     try {
                                         const ifr = ev.target.getIframe();
                                         if (ifr) {
@@ -7434,24 +7379,23 @@
                                             ifr.setAttribute('allowfullscreen', 'true');
                                             ifr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
                                         }
-                                        ev.target.mute();
+                                        if (appState.pipUsingFallbackAudio || pipUserMuted) {
+                                            ev.target.mute();
+                                        } else {
+                                            ev.target.unMute();
+                                            ev.target.setVolume(pipVolume);
+                                        }
                                         if (startSec > 0) ev.target.seekTo(startSec, true);
                                         ev.target.playVideo();
+                                        syncPipAndMainTick();
                                     } catch (e) {}
-                                    syncPipAndMainTick();
                                 },
                                 onStateChange: (ev) => {
                                     if (ev.data === 0) {
-                                        advanceToNextInPip();
-                                        return;
+                                        advanceToNextInPip(false);
+                                    } else {
+                                        syncPipAndMainTick();
                                     }
-                                    if (ev.data === 1 || ev.data === 3) {
-                                        if (autoplayCheckTimer) { clearTimeout(autoplayCheckTimer); autoplayCheckTimer = null; }
-                                    }
-                                    if (ev.data === 1 && pendingAutoUnmute && !pipUserMuted) {
-                                        tryUnmuteAfterAutoplayStart(ev.target);
-                                    }
-                                    syncPipAndMainTick();
                                 }
                             }
                         });
@@ -7505,9 +7449,22 @@
                             if (mChEl) mChEl.innerText = targetV.channel || '';
                         } catch (e) {}
 
-                        // הנגן הראשי נשאר מושהה; רק הנגן הצף טוען ומנגן את הסרטון החדש עם שמע!
-                        pauseMainPlayerOnly();
-                        const shouldUnmutePipNow = !pipUserMuted;
+                        const shouldTransferAudioToPip = Boolean(fromUserGesture || !appState.pipUsingFallbackAudio);
+                        const shouldUnmutePipNow = Boolean(shouldTransferAudioToPip && !pipUserMuted);
+                        if (shouldTransferAudioToPip) {
+                            silenceMainPlayerForever();
+                        } else if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+                            try {
+                                ytPlayer.loadVideoById({ videoId: String(targetV.id), startSeconds: 0 });
+                                if (!pipUserMuted) {
+                                    if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                                    if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
+                                }
+                            } catch (e) {}
+                        } else {
+                            silenceMainPlayerForever();
+                        }
 
                         let loadedNative = false;
                         try {
@@ -7515,11 +7472,16 @@
                                 loadedNative = pipWin.__pipLoadVideoNative(String(targetV.id), shouldUnmutePipNow, pipVolume);
                             }
                         } catch (e) {}
-                        if (loadedNative) {
+                        if (loadedNative && shouldUnmutePipNow) {
                             [180, 500, 1000].forEach(d => {
                                 setTimeout(() => {
-                                    if (pipWin.closed || hasRestored || videoId !== String(targetV.id)) return;
-                                    ensurePipAudioAndPlay(pipYtPlayer);
+                                    if (pipWin.closed || hasRestored || videoId !== String(targetV.id) || pipUserMuted) return;
+                                    try {
+                                        if (pipYtPlayer && typeof pipYtPlayer.unMute === 'function') {
+                                            pipYtPlayer.unMute();
+                                            if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume);
+                                        }
+                                    } catch (e) {}
                                 }, d);
                             });
                         }
@@ -7598,22 +7560,25 @@
 
                     const togglePipPlayPause = () => {
                         if (!pipYtPlayer || !pipPlayerReady) return;
-                        pauseMainPlayerOnly();
                         try {
                             const st = pipYtPlayer.getPlayerState();
                             if (st === 1) {
-                                pipUserPaused = true;
-                                clearPipAutoplayTimers();
                                 pipYtPlayer.pauseVideo();
+                                if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
                                 updatePipPlayPauseUI(false);
                                 showPipOsd('⏸ מושהה');
                             } else {
-                                pipUserPaused = false;
-                                if (!pipUserMuted) {
+                                pipYtPlayer.playVideo();
+                                if (appState.pipUsingFallbackAudio && ytPlayer && !pipUserMuted) {
+                                    try {
+                                        if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
+                                        if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                                        if (typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo();
+                                    } catch (e2) {}
+                                } else if (!pipUserMuted) {
                                     if (typeof pipYtPlayer.unMute === 'function') pipYtPlayer.unMute();
                                     if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume);
                                 }
-                                pipYtPlayer.playVideo();
                                 updatePipPlayPauseUI(true);
                                 showPipOsd('▶ מנגן');
                             }
@@ -7623,7 +7588,12 @@
                     const togglePipMute = () => {
                         pipUserMuted = !pipUserMuted;
                         appState.userExplicitlyMuted = pipUserMuted;
-                        if (pipYtPlayer && pipPlayerReady) {
+                        if (appState.pipUsingFallbackAudio && ytPlayer) {
+                            try {
+                                if (pipUserMuted) ytPlayer.mute();
+                                else { ytPlayer.unMute(); ytPlayer.setVolume(pipVolume); }
+                            } catch (err) {}
+                        } else if (pipYtPlayer && pipPlayerReady) {
                             try {
                                 if (pipUserMuted) pipYtPlayer.mute();
                                 else { pipYtPlayer.unMute(); pipYtPlayer.setVolume(pipVolume); }
@@ -7647,39 +7617,45 @@
                         }
                         if (key === 'ArrowRight' || key === 'ArrowLeft') {
                             e.preventDefault();
+                            e.stopPropagation();
                             const delta = key === 'ArrowRight' ? 5 : -5;
                             const nextT = Math.max(0, pipTotalDuration > 0 ? Math.min(pipTotalDuration, pipTrackedTime + delta) : pipTrackedTime + delta);
                             pipTrackedTime = nextT;
                             if (pipYtPlayer && pipPlayerReady) {
                                 try { pipYtPlayer.seekTo(nextT, true); } catch (err) {}
                             }
-
+                            if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+                                try { ytPlayer.seekTo(nextT, true); } catch (err) {}
+                            }
                             showPipOsd(delta > 0 ? '+5 שניות' : '-5 שניות');
                             return;
                         }
                         if (key === ' ' || lowerKey === 'k' || key === 'ל') {
                             e.preventDefault();
+                            e.stopPropagation();
                             togglePipPlayPause();
                             return;
                         }
                         if (lowerKey === 'm' || key === 'צ') {
                             e.preventDefault();
+                            e.stopPropagation();
                             togglePipMute();
                             return;
                         }
                         if (e.shiftKey && lowerKey === 'n') {
                             e.preventDefault();
+                            e.stopPropagation();
                             advanceToNextInPip(true);
                             return;
                         }
                         if (e.shiftKey && lowerKey === 'p') {
                             e.preventDefault();
+                            e.stopPropagation();
                             goToPrevInPip(true);
                             return;
                         }
                     };
                     pipWin.addEventListener('keydown', onPipKeyDown, true);
-                    doc.addEventListener('keydown', onPipKeyDown, true);
                     const reclaimPipFocus = () => {
                         try {
                             if (doc.activeElement && doc.activeElement.tagName === 'IFRAME') {
@@ -7691,61 +7667,10 @@
                     pipWin.addEventListener('blur', () => {
                         setTimeout(reclaimPipFocus, 140);
                     });
-                    const unlockPipAudioOnClick = (isAutoRetry = false) => {
-                        pipUserMuted = false;
-                        appState.userExplicitlyMuted = false;
-                        if (autoClickUnmuteTimer) { clearTimeout(autoClickUnmuteTimer); autoClickUnmuteTimer = null; }
-                        setPipUnmutePillVisible(false);
-                        if (pipYtPlayer && pipPlayerReady) {
-                            try {
-                                if (typeof pipWin.__pipUnmuteNative === 'function') {
-                                    pipWin.__pipUnmuteNative(pipVolume || 100);
-                                } else {
-                                    if (typeof pipYtPlayer.unMute === 'function') pipYtPlayer.unMute();
-                                    if (typeof pipYtPlayer.setVolume === 'function') pipYtPlayer.setVolume(pipVolume || 100);
-                                    if (typeof pipYtPlayer.playVideo === 'function') pipYtPlayer.playVideo();
-                                }
-                            } catch (e) {}
-                        }
-                        updatePipVolumeUI(pipVolume || 100, false);
-                        if (!isAutoRetry) {
-                            showPipOsd(`🔊 ${pipVolume || 100}%`);
-                        } else {
-                            setTimeout(() => {
-                                if (pipWin.closed || hasRestored || pipUserMuted || pipUserPaused || !pipYtPlayer) return;
-                                try {
-                                    const st = typeof pipYtPlayer.getPlayerState === 'function' ? pipYtPlayer.getPlayerState() : -1;
-                                    const isM = typeof pipYtPlayer.isMuted === 'function' ? pipYtPlayer.isMuted() : false;
-                                    if (st === 1 && !isM) {
-                                        setPipUnmutePillVisible(false);
-                                        updatePipVolumeUI(pipVolume || 100, false);
-                                    } else {
-                                        if (st !== 1 && st !== 3) {
-                                            if (typeof pipYtPlayer.mute === 'function') pipYtPlayer.mute();
-                                            if (typeof pipYtPlayer.playVideo === 'function') pipYtPlayer.playVideo();
-                                        }
-                                        setPipUnmutePillVisible(true);
-                                        updatePipVolumeUI(pipVolume || 100, true);
-                                    }
-                                } catch (e) {}
-                            }, 280);
-                        }
-                    };
-                    if (pipUnmutePill) {
-                        pipUnmutePill.addEventListener('click', (ev) => {
-                            ev.preventDefault();
-                            ev.stopPropagation();
-                            unlockPipAudioOnClick(!ev.isTrusted);
-                        });
-                    }
                     if (pipVideoShield) {
                         pipVideoShield.addEventListener('click', (ev) => {
                             ev.preventDefault();
                             try { pipWin.focus(); doc.body.focus({ preventScroll: true }); } catch (e) {}
-                            if (pipChromeForcedMute) {
-                                unlockPipAudioOnClick();
-                                return;
-                            }
                             togglePipPlayPause();
                         });
                         pipVideoShield.addEventListener('wheel', (we) => {
@@ -7767,7 +7692,9 @@
                                 if (pipYtPlayer && pipPlayerReady) {
                                     try { pipYtPlayer.seekTo(targetSec, true); } catch (err) {}
                                 }
-
+                                if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+                                    try { ytPlayer.seekTo(targetSec, true); } catch (err) {}
+                                }
                                 savePlaybackTimeToResume(videoId, targetSec, true);
                                 showPipOsd(formatPipClock(targetSec));
                             }
@@ -7821,7 +7748,6 @@
                         appState.isOpeningPip = false;
                         appState.pipUsingFallbackAudio = false;
                         activeExternalRestoreFn = null;
-                        clearPipAutoplayTimers();
                         if (activeExternalTimer) {
                             clearInterval(activeExternalTimer);
                             activeExternalTimer = null;
@@ -7886,7 +7812,9 @@
                                 } catch (e) {}
                             };
                             try {
-                                if (!wasMutedInPip) {
+                                if (wasMutedInPip) {
+                                    if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+                                } else {
                                     if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
                                     if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(finalVol);
                                 }
