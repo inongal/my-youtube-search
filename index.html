@@ -6879,8 +6879,47 @@
             letter-spacing: 0.2px;
         }
 
+        body.pip-audio-only #pipMount {
+            flex: 0 0 1px !important;
+            height: 1px !important;
+            min-height: 0 !important;
+            max-height: 1px !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+            overflow: hidden !important;
+        }
+        .pip-strip-btn {
+            flex: 0 0 auto;
+            width: 24px;
+            height: 22px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #d4d4d8;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.14s, color 0.14s;
+        }
+        .pip-strip-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+        .pip-strip-btn.active {
+            color: #60a5fa;
+            background: rgba(96, 165, 250, 0.14);
+        }
+        .pip-strip-btn svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+            display: block;
+        }
+
         /* Windows 11 Media Player Transport Bar */
         .win-media-bar {
+            position: relative;
             flex: 0 0 54px;
             height: 54px;
             width: 100%;
@@ -6892,6 +6931,61 @@
             align-items: center;
             gap: 8px;
             user-select: none;
+        }
+        .pip-vol-popover {
+            position: absolute;
+            left: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            height: 38px;
+            padding: 0 8px 0 6px;
+            border-radius: 999px;
+            background: rgba(24, 24, 27, 0.97);
+            border: 1px solid #3f3f46;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72);
+            display: none;
+            align-items: center;
+            gap: 7px;
+            direction: ltr;
+            z-index: 50;
+        }
+        .pip-vol-popover.open {
+            display: flex;
+        }
+        .pip-vol-popover .win-vol-slider {
+            display: block !important;
+            width: 112px !important;
+        }
+        .pip-vol-pct {
+            font-size: 11px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: #e4e4e7;
+            min-width: 30px;
+            text-align: center;
+        }
+        .pip-vol-pop-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: #e5e7eb;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.14s, color 0.14s;
+        }
+        .pip-vol-pop-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+        .pip-vol-pop-btn svg {
+            width: 15px;
+            height: 15px;
+            fill: currentColor;
+            display: block;
         }
         .pip-track-info {
             min-width: 0;
@@ -7037,8 +7131,11 @@
             .win-vol-slider { width: 56px; }
             .pip-transport { gap: 4px; }
         }
+        body.pip-audio-only .pip-volume-wrap .win-vol-slider {
+            display: none;
+        }
         @media (max-width: 340px) {
-            .win-vol-slider { display: none; }
+            .pip-volume-wrap .win-vol-slider { display: none; }
             .win-media-bar { padding: 0 6px 0 4px; gap: 6px; }
         }
     </style>
@@ -7076,6 +7173,9 @@
         <div id="pipOsd"></div>
     </div>
     <div class="pip-progress-strip" dir="ltr">
+        <button type="button" class="pip-strip-btn" id="pipToggleVideoBtn" title="הסתר וידאו (מצב שמע בלבד)" aria-label="הסתר וידאו">
+            <svg id="pipToggleVideoIcon" viewBox="0 0 24 24"><path d="M21 6.5l-4 4V7c0-.55-.45-1-1-1H9.82L21 17.18V6.5zM3.27 2L2 3.27 4.73 6H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.21 0 .39-.08.54-.18L19.73 21 21 19.73 3.27 2z"/></svg>
+        </button>
         <div class="pip-progress-hit" id="pipProgressHit" title="דלג במיקום הסרטון">
             <div class="pip-progress-track">
                 <div class="pip-progress-fill" id="pipProgressFill"><div class="pip-progress-thumb"></div></div>
@@ -7084,6 +7184,16 @@
         <div class="pip-time-readout" id="pipTimeReadout">0:00 / 0:00</div>
     </div>
     <div class="win-media-bar">
+        <div class="pip-vol-popover" id="pipVolPopover" dir="ltr">
+            <button type="button" class="pip-vol-pop-btn" id="pipPopoverMuteBtn" title="השתק / בטל השתקה" aria-label="השתק">
+                <svg id="pipPopoverMuteIcon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+            </button>
+            <input type="range" id="pipPopoverVolSlider" class="win-vol-slider" min="0" max="100" value="100" title="עוצמת שמע">
+            <span class="pip-vol-pct" id="pipPopoverVolPct">100%</span>
+            <button type="button" class="pip-vol-pop-btn" id="pipPopoverCloseBtn" title="סגור" aria-label="סגור">
+                <svg viewBox="0 0 24 24"><path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"/></svg>
+            </button>
+        </div>
         <div class="pip-track-info">
             <div class="pip-track-title" id="pipTrackTitle">${escapeHtml(initialTrackTitle)}</div>
             <div class="pip-track-channel" id="pipTrackChannel">${escapeHtml(initialTrackChannel)}</div>
@@ -7138,7 +7248,18 @@
                     const pipProgressHit = doc.getElementById('pipProgressHit');
                     const pipProgressFill = doc.getElementById('pipProgressFill');
                     const pipTimeReadout = doc.getElementById('pipTimeReadout');
+                    const pipToggleVideoBtn = doc.getElementById('pipToggleVideoBtn');
+                    const pipToggleVideoIcon = doc.getElementById('pipToggleVideoIcon');
+                    const pipVolPopover = doc.getElementById('pipVolPopover');
+                    const pipPopoverMuteBtn = doc.getElementById('pipPopoverMuteBtn');
+                    const pipPopoverMuteIcon = doc.getElementById('pipPopoverMuteIcon');
+                    const pipPopoverVolSlider = doc.getElementById('pipPopoverVolSlider');
+                    const pipPopoverVolPct = doc.getElementById('pipPopoverVolPct');
+                    const pipPopoverCloseBtn = doc.getElementById('pipPopoverCloseBtn');
                     let isDraggingPipSeek = false;
+                    let isPipAudioOnly = false;
+                    let savedPipVideoWidth = 500;
+                    let savedPipVideoHeight = 365;
 
                     const formatPipClock = (sec) => {
                         const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -7158,24 +7279,41 @@
                     };
                     updatePipProgressUI(pipTrackedTime, pipTotalDuration);
 
+                    const isCompactVolumeMode = () => {
+                        try {
+                            return Boolean(isPipAudioOnly || (typeof pipWin.innerWidth === 'number' && pipWin.innerWidth > 0 && pipWin.innerWidth <= 340));
+                        } catch (e) {
+                            return Boolean(isPipAudioOnly);
+                        }
+                    };
+
+                    const closePipVolPopover = () => {
+                        if (pipVolPopover) pipVolPopover.classList.remove('open');
+                    };
+
                     const updatePipVolumeUI = (vol, muted) => {
                         const effectiveVol = muted ? 0 : Math.min(100, Math.max(0, Math.round(vol)));
+                        const iconSvg = (muted || effectiveVol === 0)
+                            ? '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>'
+                            : (effectiveVol < 50
+                                ? '<path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/>'
+                                : '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>');
                         if (pipVolSlider) {
                             pipVolSlider.value = String(effectiveVol);
                             pipVolSlider.style.setProperty('--vol-pct', `${effectiveVol}%`);
                         }
+                        if (pipPopoverVolSlider) {
+                            pipPopoverVolSlider.value = String(effectiveVol);
+                            pipPopoverVolSlider.style.setProperty('--vol-pct', `${effectiveVol}%`);
+                        }
+                        if (pipPopoverVolPct) {
+                            pipPopoverVolPct.textContent = `${effectiveVol}%`;
+                        }
                         if (pipMuteBtn) {
-                            pipMuteBtn.setAttribute('data-tip', (muted || effectiveVol === 0) ? 'בטל השתקה' : 'השתק');
+                            pipMuteBtn.setAttribute('data-tip', isCompactVolumeMode() ? 'עוצמת שמע' : ((muted || effectiveVol === 0) ? 'בטל השתקה' : 'השתק'));
                         }
-                        if (pipMuteIcon) {
-                            if (muted || effectiveVol === 0) {
-                                pipMuteIcon.innerHTML = '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>';
-                            } else if (effectiveVol < 50) {
-                                pipMuteIcon.innerHTML = '<path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/>';
-                            } else {
-                                pipMuteIcon.innerHTML = '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>';
-                            }
-                        }
+                        if (pipMuteIcon) pipMuteIcon.innerHTML = iconSvg;
+                        if (pipPopoverMuteIcon) pipPopoverMuteIcon.innerHTML = iconSvg;
                     };
 
                     const updatePipPlayPauseUI = (isPlayingNow) => {
@@ -7891,13 +8029,89 @@
                         };
                     }
 
-                    if (pipMuteBtn) {
-                        pipMuteBtn.onclick = (ev) => {
+                    const setPipAudioOnlyMode = (audioOnly, shouldResize = true) => {
+                        isPipAudioOnly = Boolean(audioOnly);
+                        doc.body.classList.toggle('pip-audio-only', isPipAudioOnly);
+                        if (pipToggleVideoBtn) {
+                            pipToggleVideoBtn.classList.toggle('active', isPipAudioOnly);
+                            pipToggleVideoBtn.title = isPipAudioOnly ? 'הצג וידאו' : 'הסתר וידאו (מצב שמע בלבד)';
+                            pipToggleVideoBtn.setAttribute('aria-label', isPipAudioOnly ? 'הצג וידאו' : 'הסתר וידאו');
+                        }
+                        if (pipToggleVideoIcon) {
+                            pipToggleVideoIcon.innerHTML = isPipAudioOnly
+                                ? '<path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>'
+                                : '<path d="M21 6.5l-4 4V7c0-.55-.45-1-1-1H9.82L21 17.18V6.5zM3.27 2L2 3.27 4.73 6H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.21 0 .39-.08.54-.18L19.73 21 21 19.73 3.27 2z"/>';
+                        }
+                        if (!isPipAudioOnly && !isCompactVolumeMode()) {
+                            closePipVolPopover();
+                        }
+                        updatePipVolumeUI(pipVolume, pipUserMuted);
+                        if (shouldResize && typeof pipWin.resizeTo === 'function') {
+                            try {
+                                const chromeH = Math.max(30, (pipWin.outerHeight || 0) - (pipWin.innerHeight || 0));
+                                if (isPipAudioOnly) {
+                                    if (pipWin.outerWidth > 200) savedPipVideoWidth = pipWin.outerWidth;
+                                    if (pipWin.outerHeight > 180) savedPipVideoHeight = pipWin.outerHeight;
+                                    pipWin.resizeTo(Math.min(savedPipVideoWidth || 320, 326), chromeH + 82);
+                                } else {
+                                    pipWin.resizeTo(Math.max(360, savedPipVideoWidth || 500), Math.max(240, savedPipVideoHeight || 365));
+                                }
+                            } catch (e) {}
+                        }
+                    };
+
+                    if (pipToggleVideoBtn) {
+                        pipToggleVideoBtn.onclick = (ev) => {
                             ev.stopPropagation();
-                            togglePipMute();
+                            setPipAudioOnlyMode(!isPipAudioOnly, true);
                             try { doc.body.focus({ preventScroll: true }); } catch (e) {}
                         };
                     }
+
+                    if (pipMuteBtn) {
+                        pipMuteBtn.onclick = (ev) => {
+                            ev.stopPropagation();
+                            if (isCompactVolumeMode() && pipVolPopover) {
+                                pipVolPopover.classList.toggle('open');
+                                updatePipVolumeUI(pipVolume, pipUserMuted);
+                            } else {
+                                togglePipMute();
+                            }
+                            try { doc.body.focus({ preventScroll: true }); } catch (e) {}
+                        };
+                    }
+
+                    if (pipPopoverMuteBtn) {
+                        pipPopoverMuteBtn.onclick = (ev) => {
+                            ev.stopPropagation();
+                            togglePipMute();
+                        };
+                    }
+                    if (pipPopoverVolSlider) {
+                        pipPopoverVolSlider.oninput = (ev) => {
+                            applyPipVolumeValue(Number(ev.target.value));
+                        };
+                    }
+                    if (pipPopoverCloseBtn) {
+                        pipPopoverCloseBtn.onclick = (ev) => {
+                            ev.stopPropagation();
+                            closePipVolPopover();
+                        };
+                    }
+                    if (pipVolPopover) {
+                        pipVolPopover.addEventListener('click', (ev) => ev.stopPropagation());
+                    }
+                    doc.addEventListener('click', () => closePipVolPopover());
+
+                    pipWin.addEventListener('resize', () => {
+                        if (isPipAudioOnly && typeof pipWin.innerHeight === 'number' && pipWin.innerHeight > 155) {
+                            setPipAudioOnlyMode(false, false);
+                        }
+                        if (!isCompactVolumeMode()) {
+                            closePipVolPopover();
+                        }
+                        updatePipVolumeUI(pipVolume, pipUserMuted);
+                    });
 
                     if (pipVolSlider) {
                         pipVolSlider.oninput = (ev) => {
