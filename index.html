@@ -7248,9 +7248,16 @@
                                 pipTotalDuration = pDur;
                                 appState.lastKnownDurationSec = pDur;
                             }
-                            if (typeof pTime === 'number' && pTime >= 0 && !isDraggingPipSeek) {
-                                pipTrackedTime = pTime;
-                                if (pTime > 0) savePlaybackTimeToResume(videoId, pipTrackedTime);
+                            const mTimeLive = (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.getCurrentTime === 'function')
+                                ? (ytPlayer.getCurrentTime() || 0)
+                                : null;
+                            const effectiveTime = (appState.pipUsingFallbackAudio && typeof mTimeLive === 'number' && mTimeLive > 0)
+                                ? mTimeLive
+                                : pTime;
+
+                            if (typeof effectiveTime === 'number' && effectiveTime >= 0 && !isDraggingPipSeek) {
+                                pipTrackedTime = effectiveTime;
+                                if (effectiveTime > 0) savePlaybackTimeToResume(videoId, pipTrackedTime);
                             }
                             if (!isDraggingPipSeek) {
                                 updatePipProgressUI(pipTrackedTime, pipTotalDuration);
@@ -7297,23 +7304,31 @@
                                     if (mst === 1 && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
                                     return;
                                 }
+                                // בזמן שהנגן הצף המושתק טוען/מאגר (pState === 3 / -1): לעולם לא להשתיק או להנמיך את השמע הראשי!
                                 if (pState !== 1) {
-                                    if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(0);
                                     return;
                                 }
 
-                                if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-                                if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(pipVolume);
+                                // ודא שהנגן הראשי לא מושתק ובאותו ווליום רק כשיש שינוי אמיתי (מונע ספאם פקודות ל-iframe)
+                                if (typeof ytPlayer.isMuted === 'function' && ytPlayer.isMuted() && typeof ytPlayer.unMute === 'function') {
+                                    ytPlayer.unMute();
+                                }
+                                if (typeof ytPlayer.getVolume === 'function' && typeof ytPlayer.setVolume === 'function') {
+                                    if (Math.round(ytPlayer.getVolume()) !== pipVolume) {
+                                        ytPlayer.setVolume(pipVolume);
+                                    }
+                                }
                                 if (typeof ytPlayer.setPlaybackRate === 'function' && typeof ytPlayer.getPlaybackRate === 'function') {
                                     if (ytPlayer.getPlaybackRate() !== pRate) ytPlayer.setPlaybackRate(pRate);
                                 }
-                                if (typeof ytPlayer.getCurrentTime === 'function' && typeof ytPlayer.seekTo === 'function') {
-                                    const mTime = ytPlayer.getCurrentTime() || 0;
-                                    const drift = Math.abs(mTime - pTime);
+                                // כלל זהב למניעת קיטועי שמע: לעולם לא לעשות seekTo על הנגן הראשי (מקור השמע)!
+                                // במקום זאת, אם יש פער ניכר, מסנכרנים את הווידאו המושתק של ה-PiP לזמן של השמע הראשי.
+                                if (typeof mTimeLive === 'number' && mTimeLive > 0 && typeof pipYtPlayer.seekTo === 'function') {
+                                    const drift = Math.abs(mTimeLive - pTime);
                                     const nowMs = Date.now();
-                                    if (drift > 0.30 && (nowMs - lastSeekSyncMs > 700 || drift > 1.2)) {
+                                    if ((drift > 0.65 && nowMs - lastSeekSyncMs > 2000) || (drift > 2.5 && nowMs - lastSeekSyncMs > 1000)) {
                                         lastSeekSyncMs = nowMs;
-                                        ytPlayer.seekTo(pTime, true);
+                                        pipYtPlayer.seekTo(mTimeLive, true);
                                     }
                                 }
                                 const mst = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : -1;
@@ -7385,7 +7400,12 @@
                                             ev.target.unMute();
                                             ev.target.setVolume(pipVolume);
                                         }
-                                        if (startSec > 0) ev.target.seekTo(startSec, true);
+                                        let liveSyncSec = startSec;
+                                        if (appState.pipUsingFallbackAudio && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+                                            const curMainT = ytPlayer.getCurrentTime();
+                                            if (typeof curMainT === 'number' && curMainT > 0) liveSyncSec = curMainT;
+                                        }
+                                        if (liveSyncSec > 0) ev.target.seekTo(liveSyncSec, true);
                                         ev.target.playVideo();
                                         syncPipAndMainTick();
                                     } catch (e) {}
@@ -7818,9 +7838,14 @@
                                     if (typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
                                     if (typeof ytPlayer.setVolume === 'function') ytPlayer.setVolume(finalVol);
                                 }
-                                ytPlayer.seekTo(finalResumeSec, true);
-                                ytPlayer.playVideo();
-                                sendDirectPlayToMainIframe();
+                                const mainNowT = typeof ytPlayer.getCurrentTime === 'function' ? (ytPlayer.getCurrentTime() || 0) : -99;
+                                if (Math.abs(mainNowT - finalResumeSec) > 1.5) {
+                                    ytPlayer.seekTo(finalResumeSec, true);
+                                }
+                                if (typeof ytPlayer.getPlayerState !== 'function' || ytPlayer.getPlayerState() !== 1) {
+                                    ytPlayer.playVideo();
+                                    sendDirectPlayToMainIframe();
+                                }
                                 [250, 750].forEach(d => setTimeout(resumeMainNow, d));
                                 return;
                             } catch (e) {}
