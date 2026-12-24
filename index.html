@@ -9992,7 +9992,12 @@
 
             const homePrefs = HomeFeedPrefs.get();
 
-            let resumeFormatted = rawResumeItems.filter(item => !HomeFeedPrefs.isVideoHidden(item?.details?.id)).map(item => {
+            let resumeFormatted = rawResumeItems.filter(item => {
+                const vid = item?.details?.id;
+                const cid = item?.details?.channelId || videoChannelMap[vid]?.channelId || '';
+                const cname = item?.details?.channel || item?.channel || '';
+                return !HomeFeedPrefs.isVideoHidden(vid) && !HomeFeedPrefs.isChannelBlocked(cid, cname);
+            }).map(item => {
                 const startIso = lookupVideoStartTimestamp(item.details.id, item.startedAt);
                 return {
                     id: { kind: 'youtube#video', videoId: item.details.id },
@@ -10082,7 +10087,9 @@
                     let filteredRec = [];
                     if (seed) {
                         const recItems = await searchNoApiFallback(seed, 12);
-                        filteredRec = recItems.filter(r => !resumeIdSet.has(r.id.videoId) && !HomeFeedPrefs.shouldHideOnHome(r));
+                        filteredRec = recItems
+                            .filter(r => !resumeIdSet.has(r.id.videoId) && !HomeFeedPrefs.shouldHideOnHome(r))
+                            .map(r => ({ ...r, isHomeRecommendation: true }));
                     }
                     updateHomeTitleUI(resumeFormatted.length, filteredRec.length);
                     const combined = activeFilter === 'recommended' ? filteredRec : [...resumeFormatted, ...filteredRec];
@@ -10287,7 +10294,8 @@
                                 videoUrl: `https://www.youtube.com/watch?v=${item.id}`,
                                 snippet: item.snippet,
                                 statistics: item.statistics,
-                                contentDetails: item.contentDetails
+                                contentDetails: item.contentDetails,
+                                isHomeRecommendation: true
                             })).filter(it => !HomeFeedPrefs.shouldHideOnHome(it)).slice(0, appState.maxResults);
                         }
                     }
@@ -11318,6 +11326,7 @@
         }
 
         async function loadChannelVideos(channelId, loadMore = false, isHistoryNav = false, viewMode = 'all') {
+            appState.isHomeView = false;
             if (!channelId && !appState.query && !appState.activeChannelId) return;
             
             if (!loadMore) {
@@ -11863,12 +11872,12 @@
                                         <i class="fas fa-download text-[10px]"></i>
                                     </button>
                                </div>
-                                ${appState.isHomeView ? `
+                                ${(appState.isHomeView && item.isHomeRecommendation && !item.resumeData) ? `
                                 <button onclick="hideVideoFromHome('${videoId}', '${title}', event)" class="flex items-center gap-1 text-[10px] px-2.5 py-1.5 rounded-full transition w-fit border hover:border-red-500" title="הסתר סרטון זה מדף הבית" style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-color);">
                                     <i class="fas fa-eye-slash"></i> הסתר סרטון זה
                                 </button>
-                                <button onclick="blockChannelFromHome('${escapeJsString(resolvedChannelId)}', '${safeChannel}', event)" class="flex items-center gap-1 text-[10px] px-2.5 py-1.5 rounded-full transition w-fit border hover:border-red-500" title="אל תציג סרטונים מערוץ זה בדף הבית" style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-color);">
-                                    <i class="fas fa-user-slash text-red-400"></i>
+                                <button onclick="blockChannelFromHome('${escapeJsString(resolvedChannelId)}', '${safeChannel}', event)" class="flex items-center gap-1 text-[10px] px-2.5 py-1.5 rounded-full transition w-fit border hover:border-red-500" title="אל תציג סרטונים מערוץ זה בדף הבית (יוצגו בחיפוש)" style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-color);">
+                                    <i class="fas fa-user-slash text-red-400"></i> הסתר ערוץ זה
                                 </button>
                                 ` : ''}
                                 ${appState.searchContext === 'local_history' ? `
